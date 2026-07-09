@@ -1,60 +1,56 @@
-import './style.css'
-import typescriptLogo from './assets/typescript.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import { setupCounter } from './counter.ts'
+import { Case } from "./game/Case";
+import { TICK_RATE, TICK_MS } from "./game/constants";
+import { InputManager } from "./game/InputManager";
+import "./style.css";
 
-document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${typescriptLogo}" class="framework" alt="TypeScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.ts</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+const canvas = document.querySelector<HTMLCanvasElement>("#game-canvas")!;
+const ctx = canvas.getContext("2d")!;
+const phaseEl = document.querySelector<HTMLSpanElement>("#phase")!;
+const timerEl = document.querySelector<HTMLSpanElement>("#timer")!;
+const messageEl = document.querySelector<HTMLSpanElement>("#message")!;
 
-<div class="ticks"></div>
+const input = new InputManager();
+let activeCase = new Case();
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://www.typescriptlang.org" target="_blank">
-          <img class="button-icon" src="${typescriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+const PHASE_LABELS: Record<string, string> = {
+  "first-pass": "First Pass",
+  "second-pass": "Second Pass (assist your ghost)",
+  success: "Loop Closed",
+  paradox: "Paradox",
+};
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+function updateHud(): void {
+  phaseEl.textContent = PHASE_LABELS[activeCase.phase];
+  const secondsLeft = Math.max(0, activeCase.loopTicksRemaining / TICK_RATE);
+  timerEl.textContent =
+    activeCase.phase === "first-pass" || activeCase.phase === "second-pass"
+      ? `${secondsLeft.toFixed(1)}s`
+      : "";
+  messageEl.textContent = activeCase.message;
+}
 
-setupCounter(document.querySelector<HTMLButtonElement>('#counter')!)
+let accumulatorMs = 0;
+let lastTimestamp = performance.now();
+
+function frame(timestamp: number): void {
+  accumulatorMs += timestamp - lastTimestamp;
+  lastTimestamp = timestamp;
+
+  while (accumulatorMs >= TICK_MS) {
+    if (activeCase.phase === "success" || activeCase.phase === "paradox") {
+      if (input.wasJustPressed("enter")) {
+        activeCase = new Case();
+      }
+    } else {
+      activeCase.update(input, TICK_MS / 1000);
+    }
+    input.endTick();
+    accumulatorMs -= TICK_MS;
+  }
+
+  activeCase.draw(ctx);
+  updateHud();
+  requestAnimationFrame(frame);
+}
+
+requestAnimationFrame(frame);

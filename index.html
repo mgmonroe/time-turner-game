@@ -4,10 +4,21 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>time-turner-game</title>
+    <title>Hermione's Time Turner</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <h1>Hermione's Time Turner</h1>
+      <div id="hud">
+        <span id="phase">First Pass</span>
+        <span id="timer"></span>
+        <span id="message"></span>
+      </div>
+      <canvas id="game-canvas" width="800" height="500"></canvas>
+      <p id="instructions">
+        Arrows/WASD to move. Press <kbd>R</kbd> to rewind. Press <kbd>Enter</kbd> to restart the case.
+      </p>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
