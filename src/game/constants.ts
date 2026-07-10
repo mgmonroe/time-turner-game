@@ -13,11 +13,11 @@ export const MAX_LOOP_TICKS = TICK_RATE * 12;
 
 export const START_POSITION = { x: 40, y: CANVAS_HEIGHT / 2 };
 
-// Rule 3: how close counts as "back at the return point". Kept comfortably
-// larger than COLLISION_DISTANCE — the return point is the ghost's exact
-// final position, so a tight tolerance would force razor-precise timing to
-// avoid a "collision" with the very echo you're supposed to reunite with.
-export const RETURN_TOLERANCE = 40;
+// Rule 3: how close counts as "back at the return point". Collision checks
+// against the ghost stop entirely once it vanishes (see RETURN_WINDOW_TICKS
+// below), so this can stay tight and match the visually drawn return square
+// instead of needing a cushion against the ghost's collision radius.
+export const RETURN_TOLERANCE = 20;
 
 // Rule 2: how close counts as "touching your own echo".
 export const COLLISION_DISTANCE = PLAYER_SIZE * 0.8;
