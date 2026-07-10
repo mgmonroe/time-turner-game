@@ -3,6 +3,7 @@ import {
   CANVAS_WIDTH,
   COLLISION_DISTANCE,
   COLLISION_GRACE_TICKS,
+  GHOST_APPEAR_DELAY_TICKS,
   MAX_LOOP_TICKS,
   PLAYER_SIZE,
   RETURN_TOLERANCE,
@@ -12,7 +13,7 @@ import { Ghost } from "./Ghost";
 import type { InputManager } from "./InputManager";
 import { Player } from "./Player";
 import { Recorder } from "./Recorder";
-import { distance, type Phase } from "./types";
+import { distance, type Phase, type Vec2 } from "./types";
 
 /**
  * Orchestrates one case's loop: First Pass -> Rewind -> Second Pass ->
@@ -28,6 +29,9 @@ export class Case {
   private readonly recorder = new Recorder();
   private readonly ghost: Ghost;
   private recordedLength = 0;
+  // The position the first pass was at when R was pressed — the second
+  // pass must return here, not to the scene's original start.
+  private rewindTarget: Vec2 = START_POSITION;
 
   constructor() {
     this.player = new Player(START_POSITION);
@@ -55,6 +59,7 @@ export class Case {
 
   private startSecondPass(): void {
     this.recordedLength = this.recorder.length;
+    this.rewindTarget = this.recorder.at(this.recordedLength - 1) ?? START_POSITION;
     this.phase = "second-pass";
     this.tick = 0;
     this.player.teleportTo(START_POSITION);
@@ -64,20 +69,28 @@ export class Case {
     this.player.update(input, dtSeconds);
     this.tick++;
 
-    if (this.tick > COLLISION_GRACE_TICKS) {
-      const ghostPos = this.ghost.positionAt(Math.min(this.tick, this.recordedLength - 1));
+    // The ghost hasn't "arrived" yet — the player gets a head start to move
+    // away from the shared spawn point before their past self shows up.
+    const ghostTick = this.tick - GHOST_APPEAR_DELAY_TICKS;
+    if (ghostTick < 0) return;
+
+    // Once the ghost's replay has actually finished, it has "caught up to
+    // now" and vanishes — it's no longer a physical hazard to collide with,
+    // which matters because the return target is exactly where it ends up.
+    if (ghostTick > COLLISION_GRACE_TICKS && ghostTick < this.recordedLength) {
+      const ghostPos = this.ghost.positionAt(ghostTick);
       if (ghostPos && distance(this.player.position, ghostPos) < COLLISION_DISTANCE) {
         this.triggerParadox("Paradox: you collided with your own echo.");
         return;
       }
     }
 
-    if (this.tick >= this.recordedLength) {
-      if (distance(this.player.position, START_POSITION) <= RETURN_TOLERANCE) {
+    if (ghostTick >= this.recordedLength) {
+      if (distance(this.player.position, this.rewindTarget) <= RETURN_TOLERANCE) {
         this.phase = "success";
         this.message = "Loop closed. Officially, nothing ever happened.";
       } else {
-        this.triggerParadox("Paradox: you failed to return to your starting point in time.");
+        this.triggerParadox("Paradox: you failed to return to the point where you rewound, in time.");
       }
     }
   }
@@ -88,7 +101,8 @@ export class Case {
   }
 
   get loopTicksRemaining(): number {
-    return this.phase === "first-pass" ? MAX_LOOP_TICKS - this.tick : this.recordedLength - this.tick;
+    if (this.phase === "first-pass") return MAX_LOOP_TICKS - this.tick;
+    return GHOST_APPEAR_DELAY_TICKS + this.recordedLength - this.tick;
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
@@ -102,8 +116,21 @@ export class Case {
       PLAYER_SIZE + 8,
     );
 
-    if (this.phase === "second-pass" || this.phase === "success" || this.phase === "paradox") {
-      this.ghost.draw(ctx, Math.min(this.tick, this.recordedLength - 1));
+    const inSecondPassOrLater = this.phase === "second-pass" || this.phase === "success" || this.phase === "paradox";
+
+    if (inSecondPassOrLater) {
+      ctx.strokeStyle = "#ffd54f";
+      ctx.strokeRect(
+        this.rewindTarget.x - PLAYER_SIZE / 2 - 4,
+        this.rewindTarget.y - PLAYER_SIZE / 2 - 4,
+        PLAYER_SIZE + 8,
+        PLAYER_SIZE + 8,
+      );
+    }
+
+    const ghostTick = this.tick - GHOST_APPEAR_DELAY_TICKS;
+    if (inSecondPassOrLater && ghostTick >= 0 && ghostTick < this.recordedLength) {
+      this.ghost.draw(ctx, ghostTick);
     }
 
     const color = this.phase === "paradox" ? "#ef5350" : this.phase === "first-pass" ? "#4dd0e1" : "#ffd54f";
