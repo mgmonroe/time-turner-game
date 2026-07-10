@@ -29,3 +29,8 @@ export const COLLISION_GRACE_TICKS = 20;
 // How long, after a rewind, before the ghost appears and begins its replay.
 // Gives the player a window to move away from the shared spawn point first.
 export const GHOST_APPEAR_DELAY_TICKS = TICK_RATE;
+
+// How long, after the ghost reaches the return spot and vanishes back into
+// the timeline, the player has to physically get there themselves and close
+// the loop.
+export const RETURN_WINDOW_TICKS = TICK_RATE * 3;

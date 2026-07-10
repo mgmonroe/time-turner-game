@@ -7,6 +7,7 @@ import {
   MAX_LOOP_TICKS,
   PLAYER_SIZE,
   RETURN_TOLERANCE,
+  RETURN_WINDOW_TICKS,
   START_POSITION,
 } from "./constants";
 import { Ghost } from "./Ghost";
@@ -85,11 +86,17 @@ export class Case {
       }
     }
 
+    // The ghost has reached the return spot and vanished back into the
+    // timeline. The player now has a real window to physically get there
+    // themselves and close the loop.
     if (ghostTick >= this.recordedLength) {
       if (distance(this.player.position, this.rewindTarget) <= RETURN_TOLERANCE) {
         this.phase = "success";
         this.message = "Loop closed. Officially, nothing ever happened.";
-      } else {
+        return;
+      }
+      const closingTick = ghostTick - this.recordedLength;
+      if (closingTick >= RETURN_WINDOW_TICKS) {
         this.triggerParadox("Paradox: you failed to return to the point where you rewound, in time.");
       }
     }
@@ -102,7 +109,7 @@ export class Case {
 
   get loopTicksRemaining(): number {
     if (this.phase === "first-pass") return MAX_LOOP_TICKS - this.tick;
-    return GHOST_APPEAR_DELAY_TICKS + this.recordedLength - this.tick;
+    return GHOST_APPEAR_DELAY_TICKS + this.recordedLength + RETURN_WINDOW_TICKS - this.tick;
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
