@@ -2,18 +2,21 @@ import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   COLLISION_DISTANCE,
-  COLLISION_GRACE_TICKS,
+  GHOST_ACTIVE_GRACE_TICKS,
   GHOST_APPEAR_DELAY_TICKS,
   PLAYER_SIZE,
   RETURN_TOLERANCE,
   RETURN_WINDOW_TICKS,
   START_POSITION,
+  VISION_HALF_ANGLE,
+  VISION_RANGE,
 } from "./constants";
 import { Ghost } from "./Ghost";
 import type { InputManager } from "./InputManager";
 import { Player } from "./Player";
 import { Recorder } from "./Recorder";
-import { distance, type Phase, type Vec2 } from "./types";
+import { distance, type Phase, type Sample } from "./types";
+import { drawCone, isPointInCone } from "./Vision";
 
 /**
  * Orchestrates one case's loop: First Pass -> Rewind -> Second Pass ->
@@ -31,7 +34,7 @@ export class Case {
   private recordedLength = 0;
   // The position the first pass was at when R was pressed — the second
   // pass must return here, not to the scene's original start.
-  private rewindTarget: Vec2 = START_POSITION;
+  private rewindTarget: Sample = { ...START_POSITION, facing: 0 };
 
   constructor() {
     this.player = new Player(START_POSITION);
@@ -48,7 +51,7 @@ export class Case {
 
   private updateFirstPass(input: InputManager, dtSeconds: number): void {
     this.player.update(input, dtSeconds);
-    this.recorder.record(this.player.position);
+    this.recorder.record(this.player.sample);
     this.tick++;
 
     if (input.wasJustPressed("r")) {
@@ -58,7 +61,7 @@ export class Case {
 
   private startSecondPass(): void {
     this.recordedLength = this.recorder.length;
-    this.rewindTarget = this.recorder.at(this.recordedLength - 1) ?? START_POSITION;
+    this.rewindTarget = this.recorder.at(this.recordedLength - 1) ?? { ...START_POSITION, facing: 0 };
     this.phase = "second-pass";
     this.tick = 0;
     this.player.teleportTo(START_POSITION);
@@ -74,13 +77,20 @@ export class Case {
     if (ghostTick < 0) return;
 
     // Once the ghost's replay has actually finished, it has "caught up to
-    // now" and vanishes — it's no longer a physical hazard to collide with,
-    // which matters because the return target is exactly where it ends up.
-    if (ghostTick > COLLISION_GRACE_TICKS && ghostTick < this.recordedLength) {
-      const ghostPos = this.ghost.positionAt(ghostTick);
-      if (ghostPos && distance(this.player.position, ghostPos) < COLLISION_DISTANCE) {
-        this.triggerParadox("Paradox: you collided with your own echo.");
-        return;
+    // now" and vanishes — it's no longer a hazard to collide with or be
+    // seen by, which matters because the return target is exactly where it
+    // ends up.
+    if (ghostTick > GHOST_ACTIVE_GRACE_TICKS && ghostTick < this.recordedLength) {
+      const ghostSample = this.ghost.sampleAt(ghostTick);
+      if (ghostSample) {
+        if (distance(this.player.position, ghostSample) < COLLISION_DISTANCE) {
+          this.triggerParadox("Paradox: you collided with your own echo.");
+          return;
+        }
+        if (isPointInCone(ghostSample, ghostSample.facing, this.player.position, VISION_HALF_ANGLE, VISION_RANGE)) {
+          this.triggerParadox("Paradox: your echo saw you.");
+          return;
+        }
       }
     }
 
@@ -136,6 +146,11 @@ export class Case {
     const ghostTick = this.tick - GHOST_APPEAR_DELAY_TICKS;
     if (inSecondPassOrLater && ghostTick >= 0 && ghostTick < this.recordedLength) {
       this.ghost.draw(ctx, ghostTick);
+    }
+
+    if (this.phase !== "paradox") {
+      const playerConeColor = this.phase === "first-pass" ? "rgba(77, 208, 225, 0.12)" : "rgba(255, 213, 79, 0.12)";
+      drawCone(ctx, this.player.position, this.player.facing, VISION_HALF_ANGLE, VISION_RANGE, playerConeColor);
     }
 
     const color = this.phase === "paradox" ? "#ef5350" : this.phase === "first-pass" ? "#4dd0e1" : "#ffd54f";

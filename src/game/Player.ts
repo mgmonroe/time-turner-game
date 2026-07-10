@@ -1,10 +1,11 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, PLAYER_SIZE, PLAYER_SPEED } from "./constants";
-import { clamp, type Vec2 } from "./types";
+import { clamp, type Sample, type Vec2 } from "./types";
 import type { InputManager } from "./InputManager";
 
 export class Player {
   x: number;
   y: number;
+  facing = 0;
 
   constructor(pos: Vec2) {
     this.x = pos.x;
@@ -15,9 +16,14 @@ export class Player {
     return { x: this.x, y: this.y };
   }
 
+  get sample(): Sample {
+    return { x: this.x, y: this.y, facing: this.facing };
+  }
+
   teleportTo(pos: Vec2): void {
     this.x = pos.x;
     this.y = pos.y;
+    this.facing = 0;
   }
 
   update(input: InputManager, dtSeconds: number): void {
@@ -32,6 +38,10 @@ export class Player {
       const inv = 1 / Math.sqrt(2);
       dx *= inv;
       dy *= inv;
+    }
+
+    if (dx !== 0 || dy !== 0) {
+      this.facing = Math.atan2(dy, dx);
     }
 
     this.x = clamp(this.x + dx * PLAYER_SPEED * dtSeconds, PLAYER_SIZE / 2, CANVAS_WIDTH - PLAYER_SIZE / 2);

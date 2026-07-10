@@ -18,9 +18,14 @@ export const RETURN_TOLERANCE = 20;
 // Rule 2: how close counts as "touching your own echo".
 export const COLLISION_DISTANCE = PLAYER_SIZE * 0.8;
 
-// Grace period after the ghost appears so momentary overlap at its spawn
-// point doesn't instantly end the loop.
-export const COLLISION_GRACE_TICKS = 20;
+// Grace period after the ghost appears so momentary overlap (physical or
+// visual) at its spawn point doesn't instantly end the loop.
+export const GHOST_ACTIVE_GRACE_TICKS = 20;
+
+// Vision cone: how each avatar's echo can spot the other. Being inside the
+// ghost's cone during its replay ends the loop in paradox, same as touching it.
+export const VISION_HALF_ANGLE = (35 * Math.PI) / 180;
+export const VISION_RANGE = 140;
 
 // How long, after a rewind, before the ghost appears and begins its replay.
 // Gives the player a window to move away from the shared spawn point first.

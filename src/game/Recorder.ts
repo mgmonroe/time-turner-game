@@ -1,17 +1,18 @@
-import type { Vec2 } from "./types";
+import type { Sample } from "./types";
 
 /**
- * Logs one position sample per tick during a first pass. Once the pass ends
- * this becomes the fixed, unchangeable record that the ghost replays.
+ * Logs one position+facing sample per tick during a first pass. Once the
+ * pass ends this becomes the fixed, unchangeable record that the ghost
+ * replays.
  */
 export class Recorder {
-  private samples: Vec2[] = [];
+  private samples: Sample[] = [];
 
-  record(pos: Vec2): void {
-    this.samples.push({ x: pos.x, y: pos.y });
+  record(sample: Sample): void {
+    this.samples.push({ x: sample.x, y: sample.y, facing: sample.facing });
   }
 
-  at(tick: number): Vec2 | undefined {
+  at(tick: number): Sample | undefined {
     return this.samples[tick];
   }
 
