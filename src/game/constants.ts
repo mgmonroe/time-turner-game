@@ -7,10 +7,6 @@ export const CANVAS_HEIGHT = 500;
 export const PLAYER_SIZE = 20;
 export const PLAYER_SPEED = 220; // px/sec
 
-// Rule 1: limited rewind budget — max ticks the first pass may run before
-// an automatic rewind is forced.
-export const MAX_LOOP_TICKS = TICK_RATE * 12;
-
 export const START_POSITION = { x: 40, y: CANVAS_HEIGHT / 2 };
 
 // Rule 3: how close counts as "back at the return point". Collision checks

@@ -4,7 +4,6 @@ import {
   COLLISION_DISTANCE,
   COLLISION_GRACE_TICKS,
   GHOST_APPEAR_DELAY_TICKS,
-  MAX_LOOP_TICKS,
   PLAYER_SIZE,
   RETURN_TOLERANCE,
   RETURN_WINDOW_TICKS,
@@ -52,8 +51,7 @@ export class Case {
     this.recorder.record(this.player.position);
     this.tick++;
 
-    const wantsRewind = input.wasJustPressed("r");
-    if (wantsRewind || this.tick >= MAX_LOOP_TICKS) {
+    if (input.wasJustPressed("r")) {
       this.startSecondPass();
     }
   }
@@ -107,8 +105,8 @@ export class Case {
     this.message = reason;
   }
 
+  /** Only meaningful during second-pass — first pass has no time limit. */
   get loopTicksRemaining(): number {
-    if (this.phase === "first-pass") return MAX_LOOP_TICKS - this.tick;
     return GHOST_APPEAR_DELAY_TICKS + this.recordedLength + RETURN_WINDOW_TICKS - this.tick;
   }
 

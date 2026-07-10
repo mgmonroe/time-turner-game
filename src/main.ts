@@ -21,11 +21,12 @@ const PHASE_LABELS: Record<string, string> = {
 
 function updateHud(): void {
   phaseEl.textContent = PHASE_LABELS[activeCase.phase];
-  const secondsLeft = Math.max(0, activeCase.loopTicksRemaining / TICK_RATE);
-  timerEl.textContent =
-    activeCase.phase === "first-pass" || activeCase.phase === "second-pass"
-      ? `${secondsLeft.toFixed(1)}s`
-      : "";
+  if (activeCase.phase === "second-pass") {
+    const secondsLeft = Math.max(0, activeCase.loopTicksRemaining / TICK_RATE);
+    timerEl.textContent = `${secondsLeft.toFixed(1)}s`;
+  } else {
+    timerEl.textContent = "";
+  }
   messageEl.textContent = activeCase.message;
 }
 
