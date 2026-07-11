@@ -16,8 +16,10 @@ export class Player {
     return { x: this.x, y: this.y };
   }
 
+  // trollAction defaults to "none" here — Case knows whether a troll spell
+  // was actually cast this tick and overrides it when recording.
   get sample(): Sample {
-    return { x: this.x, y: this.y, facing: this.facing };
+    return { x: this.x, y: this.y, facing: this.facing, trollAction: "none" };
   }
 
   teleportTo(pos: Vec2): void {

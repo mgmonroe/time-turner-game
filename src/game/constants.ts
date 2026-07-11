@@ -35,3 +35,41 @@ export const GHOST_APPEAR_DELAY_TICKS = TICK_RATE;
 // the timeline, the player has to physically get there themselves and close
 // the loop.
 export const RETURN_WINDOW_TICKS = TICK_RATE * 3;
+
+// --- Case One: "The Collapsed Bridge" ---
+
+// The bridge sits on the main lane straight out from the start point.
+export const EVENT_POINT_POSITION = { x: 300, y: 250 };
+export const INTERACT_KEY = "e";
+export const INTERACT_RANGE = 24;
+
+// The troll is close enough to the bridge that its cone actually covers it
+// while active -- that's the whole reason the bridge is dangerous to fix.
+export const TROLL_POSITION = { x: 380, y: 350 };
+export const TROLL_FACING = Math.atan2(
+  EVENT_POINT_POSITION.y - TROLL_POSITION.y,
+  EVENT_POINT_POSITION.x - TROLL_POSITION.x,
+);
+export const TROLL_INTERACT_RANGE = 40;
+
+// Attack is loud: if the Muggle is within this radius when it's cast, the
+// commotion gives the game away regardless of line of sight. Comfortably
+// above the ~100px minimum possible distance between the Muggle's lane
+// (y=250) and the troll (y=350), so timing the cast relative to the
+// Muggle's position is a real choice, not a foregone conclusion either way.
+export const LOUD_ALERT_RADIUS = 150;
+
+// Conceal is quiet but wears off -- the troll reactivates as a live hazard
+// once this many ticks have passed since it was cast. Deliberately tight: a
+// player already positioned at the bridge when the ghost casts this should
+// have just enough time to react and repair it, not enough to dawdle.
+export const CONCEAL_DURATION_TICKS = TICK_RATE * 1.5;
+
+export const TROLL_ATTACK_KEY = "1";
+export const TROLL_CONCEAL_KEY = "2";
+
+// The Muggle walks the same lane as the bridge, entering from off-screen
+// left, so its cone is a real threat to whoever is fixing the bridge.
+export const MUGGLE_START_POSITION = { x: -40, y: EVENT_POINT_POSITION.y };
+export const MUGGLE_SPEED = 80; // px/sec -- slower than the player
+export const MUGGLE_FACING = 0; // facing along its direction of travel, +x

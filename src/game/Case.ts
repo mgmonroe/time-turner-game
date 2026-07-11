@@ -2,26 +2,42 @@ import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   COLLISION_DISTANCE,
+  CONCEAL_DURATION_TICKS,
+  EVENT_POINT_POSITION,
   GHOST_ACTIVE_GRACE_TICKS,
   GHOST_APPEAR_DELAY_TICKS,
+  INTERACT_KEY,
+  INTERACT_RANGE,
+  LOUD_ALERT_RADIUS,
+  MUGGLE_FACING,
+  MUGGLE_START_POSITION,
   PLAYER_SIZE,
   RETURN_TOLERANCE,
   RETURN_WINDOW_TICKS,
   START_POSITION,
+  TROLL_ATTACK_KEY,
+  TROLL_CONCEAL_KEY,
+  TROLL_FACING,
+  TROLL_INTERACT_RANGE,
+  TROLL_POSITION,
   VISION_HALF_ANGLE,
   VISION_RANGE,
 } from "./constants";
 import { Ghost } from "./Ghost";
 import type { InputManager } from "./InputManager";
+import { Muggle } from "./Muggle";
 import { Player } from "./Player";
 import { Recorder } from "./Recorder";
-import { distance, type Phase, type Sample } from "./types";
+import { Troll } from "./Troll";
+import { distance, type Phase, type Sample, type TrollAction } from "./types";
 import { drawCone, isPointInCone } from "./Vision";
 
 /**
- * Orchestrates one case's loop: First Pass -> Rewind -> Second Pass ->
- * Resolution, enforcing the three foundational rules. No case-specific
- * objective yet — this is the bare mechanic the rest of the game builds on.
+ * Orchestrates "The Collapsed Bridge": First Pass -> Rewind -> Second Pass ->
+ * Resolution, enforcing the three foundational rules plus this case's own
+ * objective. First pass is genuinely solvable (neutralize the troll); second
+ * pass is the real puzzle (repair the bridge unseen by the ghost, the troll,
+ * and the Muggle, then return in time).
  */
 export class Case {
   phase: Phase = "first-pass";
@@ -31,10 +47,16 @@ export class Case {
   readonly player: Player;
   private readonly recorder = new Recorder();
   private readonly ghost: Ghost;
+  private readonly troll = new Troll(TROLL_POSITION, TROLL_FACING);
+  private muggle = new Muggle(MUGGLE_START_POSITION, MUGGLE_FACING);
   private recordedLength = 0;
   // The position the first pass was at when R was pressed — the second
   // pass must return here, not to the scene's original start.
-  private rewindTarget: Sample = { ...START_POSITION, facing: 0 };
+  private rewindTarget: Sample = { ...START_POSITION, facing: 0, trollAction: "none" };
+
+  private trollActive = true;
+  private trollReactivateAtTick: number | null = null;
+  private bridgeRepaired = false;
 
   constructor() {
     this.player = new Player(START_POSITION);
@@ -51,7 +73,14 @@ export class Case {
 
   private updateFirstPass(input: InputManager, dtSeconds: number): void {
     this.player.update(input, dtSeconds);
-    this.recorder.record(this.player.sample);
+
+    let trollAction: TrollAction = "none";
+    if (distance(this.player.position, TROLL_POSITION) <= TROLL_INTERACT_RANGE) {
+      if (input.wasJustPressed(TROLL_ATTACK_KEY)) trollAction = "attack";
+      else if (input.wasJustPressed(TROLL_CONCEAL_KEY)) trollAction = "conceal";
+    }
+
+    this.recorder.record({ ...this.player.sample, trollAction });
     this.tick++;
 
     if (input.wasJustPressed("r")) {
@@ -61,51 +90,99 @@ export class Case {
 
   private startSecondPass(): void {
     this.recordedLength = this.recorder.length;
-    this.rewindTarget = this.recorder.at(this.recordedLength - 1) ?? { ...START_POSITION, facing: 0 };
+    this.rewindTarget = this.recorder.at(this.recordedLength - 1) ?? {
+      ...START_POSITION,
+      facing: 0,
+      trollAction: "none",
+    };
     this.phase = "second-pass";
     this.tick = 0;
     this.player.teleportTo(START_POSITION);
+
+    this.muggle = new Muggle(MUGGLE_START_POSITION, MUGGLE_FACING);
+    this.trollActive = true;
+    this.trollReactivateAtTick = null;
+    this.bridgeRepaired = false;
   }
 
   private updateSecondPass(input: InputManager, dtSeconds: number): void {
     this.player.update(input, dtSeconds);
     this.tick++;
 
+    this.muggle.update(dtSeconds);
+
+    if (!this.trollActive && this.trollReactivateAtTick !== null && this.tick >= this.trollReactivateAtTick) {
+      this.trollActive = true;
+      this.trollReactivateAtTick = null;
+    }
+
     // The ghost hasn't "arrived" yet — the player gets a head start to move
     // away from the shared spawn point before their past self shows up.
     const ghostTick = this.tick - GHOST_APPEAR_DELAY_TICKS;
-    if (ghostTick < 0) return;
 
-    // Once the ghost's replay has actually finished, it has "caught up to
-    // now" and vanishes — it's no longer a hazard to collide with or be
-    // seen by, which matters because the return target is exactly where it
-    // ends up.
-    if (ghostTick > GHOST_ACTIVE_GRACE_TICKS && ghostTick < this.recordedLength) {
+    if (ghostTick >= 0 && ghostTick < this.recordedLength) {
       const ghostSample = this.ghost.sampleAt(ghostTick);
       if (ghostSample) {
-        if (distance(this.player.position, ghostSample) < COLLISION_DISTANCE) {
-          this.triggerParadox("Paradox: you collided with your own echo.");
-          return;
+        if (ghostTick > GHOST_ACTIVE_GRACE_TICKS) {
+          if (distance(this.player.position, ghostSample) < COLLISION_DISTANCE) {
+            this.triggerParadox("Paradox: you collided with your own echo.");
+            return;
+          }
+          if (isPointInCone(ghostSample, ghostSample.facing, this.player.position, VISION_HALF_ANGLE, VISION_RANGE)) {
+            this.triggerParadox("Paradox: your echo saw you.");
+            return;
+          }
         }
-        if (isPointInCone(ghostSample, ghostSample.facing, this.player.position, VISION_HALF_ANGLE, VISION_RANGE)) {
-          this.triggerParadox("Paradox: your echo saw you.");
-          return;
+
+        if (ghostSample.trollAction !== "none") {
+          this.trollActive = false;
+          if (ghostSample.trollAction === "attack") {
+            if (distance(TROLL_POSITION, this.muggle.position) <= LOUD_ALERT_RADIUS) {
+              this.triggerParadox("Paradox: the Muggle heard the commotion.");
+              return;
+            }
+          } else {
+            this.trollReactivateAtTick = this.tick + CONCEAL_DURATION_TICKS;
+          }
         }
       }
+    }
+
+    if (
+      !this.bridgeRepaired &&
+      input.wasJustPressed(INTERACT_KEY) &&
+      distance(this.player.position, EVENT_POINT_POSITION) <= INTERACT_RANGE
+    ) {
+      if (
+        this.trollActive &&
+        isPointInCone(TROLL_POSITION, TROLL_FACING, this.player.position, VISION_HALF_ANGLE, VISION_RANGE)
+      ) {
+        this.triggerParadox("Paradox: the troll saw you.");
+        return;
+      }
+      if (isPointInCone(this.muggle.position, this.muggle.facing, this.player.position, VISION_HALF_ANGLE, VISION_RANGE)) {
+        this.triggerParadox("Paradox: the Muggle saw you repairing the bridge.");
+        return;
+      }
+      this.bridgeRepaired = true;
     }
 
     // The ghost has reached the return spot and vanished back into the
     // timeline. The player now has a real window to physically get there
     // themselves and close the loop.
     if (ghostTick >= this.recordedLength) {
-      if (distance(this.player.position, this.rewindTarget) <= RETURN_TOLERANCE) {
+      if (this.bridgeRepaired && distance(this.player.position, this.rewindTarget) <= RETURN_TOLERANCE) {
         this.phase = "success";
         this.message = "Loop closed. Officially, nothing ever happened.";
         return;
       }
       const closingTick = ghostTick - this.recordedLength;
       if (closingTick >= RETURN_WINDOW_TICKS) {
-        this.triggerParadox("Paradox: you failed to return to the point where you rewound, in time.");
+        this.triggerParadox(
+          this.bridgeRepaired
+            ? "Paradox: you failed to return to the point where you rewound, in time."
+            : "Paradox: the bridge was never repaired — the Muggle wandered toward the troll.",
+        );
       }
     }
   }
@@ -131,9 +208,21 @@ export class Case {
       PLAYER_SIZE + 8,
     );
 
+    this.troll.draw(ctx, this.trollActive);
+
+    ctx.strokeStyle = "#8d6e63";
+    ctx.strokeRect(
+      EVENT_POINT_POSITION.x - PLAYER_SIZE / 2 - 4,
+      EVENT_POINT_POSITION.y - PLAYER_SIZE / 2 - 4,
+      PLAYER_SIZE + 8,
+      PLAYER_SIZE + 8,
+    );
+
     const inSecondPassOrLater = this.phase === "second-pass" || this.phase === "success" || this.phase === "paradox";
 
     if (inSecondPassOrLater) {
+      this.muggle.draw(ctx);
+
       ctx.strokeStyle = "#ffd54f";
       ctx.strokeRect(
         this.rewindTarget.x - PLAYER_SIZE / 2 - 4,

@@ -9,7 +9,7 @@ export class Recorder {
   private samples: Sample[] = [];
 
   record(sample: Sample): void {
-    this.samples.push({ x: sample.x, y: sample.y, facing: sample.facing });
+    this.samples.push({ ...sample });
   }
 
   at(tick: number): Sample | undefined {
