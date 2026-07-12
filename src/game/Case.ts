@@ -70,9 +70,10 @@ export class Case {
   private effects: Effect[] = [];
 
   // First-pass-only bookkeeping: whether the troll has been dealt with yet
-  // (the race the Muggle must not win), and whether the bridge's collapse
-  // has been "revealed" to the player yet (a scripted cue, not something
-  // the player can act on during first pass -- Reparo stays second-pass-only).
+  // (the race the Muggle must not win), and whether the bridge has flipped
+  // from looking collapsed to looking repaired yet (a scripted cue, not
+  // something the player can act on during first pass -- Reparo stays
+  // second-pass-only).
   private firstPassTrollHandled = false;
   private firstPassBridgeRevealed = false;
 
@@ -118,8 +119,9 @@ export class Case {
     }
 
     // A scripted reveal, not a consequence of anything the player did here --
-    // the bridge visibly collapses just before the Muggle would be able to
-    // see it, so the player learns the timing they'll need to beat later.
+    // the bridge visibly flips to looking repaired just before the Muggle
+    // would be able to see it, so the player learns the timing they'll
+    // need to beat later (in second pass, for real).
     if (
       !this.firstPassBridgeRevealed &&
       isPointInCone(this.muggle.position, this.muggle.facing, EVENT_POINT_POSITION, VISION_HALF_ANGLE, BRIDGE_REVEAL_LEAD_RANGE)
@@ -265,9 +267,11 @@ export class Case {
 
     this.troll.draw(ctx, this.trollActive);
 
-    // During first pass the bridge looks fine until the scripted reveal;
-    // during second pass it's the real, player-controlled repair state.
-    const bridgeLooksBroken = this.phase === "first-pass" ? this.firstPassBridgeRevealed : !this.bridgeRepaired;
+    // During first pass the bridge looks collapsed until the scripted
+    // reveal, when it flips to looking repaired -- as if the timeline
+    // expects it to be fixed by the time the Muggle gets there, even
+    // though the player never touched it (that's second pass's job).
+    const bridgeLooksBroken = this.phase === "first-pass" ? !this.firstPassBridgeRevealed : !this.bridgeRepaired;
     ctx.fillStyle = bridgeLooksBroken ? "rgba(141, 110, 99, 0.35)" : "rgba(102, 187, 106, 0.35)";
     ctx.strokeStyle = bridgeLooksBroken ? "#8d6e63" : "#66bb6a";
     ctx.fillRect(
