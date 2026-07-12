@@ -10,7 +10,6 @@ import {
   GHOST_ACTIVE_GRACE_TICKS,
   GHOST_APPEAR_DELAY_TICKS,
   INTERACT_KEY,
-  INTERACT_RANGE,
   LOUD_ALERT_RADIUS,
   MUGGLE_FACING,
   MUGGLE_START_POSITION,
@@ -22,7 +21,6 @@ import {
   TROLL_ATTACK_KEY,
   TROLL_CONCEAL_KEY,
   TROLL_FACING,
-  TROLL_INTERACT_RANGE,
   TROLL_POSITION,
   VISION_HALF_ANGLE,
   VISION_RANGE,
@@ -88,7 +86,7 @@ export class Case {
     this.effects = this.effects.filter((e) => this.tick - e.startTick < EFFECT_DURATION_TICKS);
 
     let trollAction: TrollAction = "none";
-    if (distance(this.player.position, TROLL_POSITION) <= TROLL_INTERACT_RANGE) {
+    if (isPointInCone(this.player.position, this.player.facing, TROLL_POSITION, VISION_HALF_ANGLE, VISION_RANGE)) {
       if (input.wasJustPressed(TROLL_ATTACK_KEY)) trollAction = "attack";
       else if (input.wasJustPressed(TROLL_CONCEAL_KEY)) trollAction = "conceal";
     }
@@ -178,7 +176,7 @@ export class Case {
     if (
       !this.bridgeRepaired &&
       input.wasJustPressed(INTERACT_KEY) &&
-      distance(this.player.position, EVENT_POINT_POSITION) <= INTERACT_RANGE
+      isPointInCone(this.player.position, this.player.facing, EVENT_POINT_POSITION, VISION_HALF_ANGLE, VISION_RANGE)
     ) {
       if (
         this.trollActive &&

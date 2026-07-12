@@ -1,6 +1,6 @@
 import { CANVAS_WIDTH, MUGGLE_SPEED, PLAYER_SIZE, VISION_HALF_ANGLE, VISION_RANGE } from "./constants";
 import { drawLabel } from "./Draw";
-import { clamp, type Vec2 } from "./types";
+import type { Vec2 } from "./types";
 import { drawCone } from "./Vision";
 
 /** A moving hazard on a fixed path -- constant velocity, no input, never recorded. */
@@ -20,7 +20,9 @@ export class Muggle {
   }
 
   update(dtSeconds: number): void {
-    this.x = clamp(this.x + Math.cos(this.facing) * MUGGLE_SPEED * dtSeconds, 0, CANVAS_WIDTH);
+    // No lower bound -- the Muggle starts off-screen to the left on purpose
+    // and should walk smoothly into view, not snap in on its first tick.
+    this.x = Math.min(this.x + Math.cos(this.facing) * MUGGLE_SPEED * dtSeconds, CANVAS_WIDTH);
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
