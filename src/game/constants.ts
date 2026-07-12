@@ -44,7 +44,14 @@ export const INTERACT_KEY = "e";
 
 // The troll is close enough to the bridge that its cone actually covers it
 // while active -- that's the whole reason the bridge is dangerous to fix.
-export const TROLL_POSITION = { x: 380, y: 350 };
+// Also close enough to the Muggle's lane (y=250) that the Muggle's own cone
+// can reach it as it passes -- with VISION_RANGE=140 and a 35 deg half
+// angle, a target directly perpendicular to the Muggle's path is only ever
+// detectable if it's within about 80px of the lane (140*sin(35 deg)); much
+// more than that and no position along the lane brings it into the cone at
+// a close enough distance. 60px keeps a real, non-degenerate detection
+// window as the Muggle walks past.
+export const TROLL_POSITION = { x: 380, y: 310 };
 export const TROLL_FACING = Math.atan2(
   EVENT_POINT_POSITION.y - TROLL_POSITION.y,
   EVENT_POINT_POSITION.x - TROLL_POSITION.x,
@@ -52,10 +59,10 @@ export const TROLL_FACING = Math.atan2(
 
 // Attack is loud: if the Muggle is within this radius when it's cast, the
 // commotion gives the game away regardless of line of sight. Comfortably
-// above the ~100px minimum possible distance between the Muggle's lane
-// (y=250) and the troll (y=350), so timing the cast relative to the
+// above the ~60px minimum possible distance between the Muggle's lane
+// (y=250) and the troll (y=310), so timing the cast relative to the
 // Muggle's position is a real choice, not a foregone conclusion either way.
-export const LOUD_ALERT_RADIUS = 150;
+export const LOUD_ALERT_RADIUS = 100;
 
 // Conceal is quiet but wears off -- the troll reactivates as a live hazard
 // once this many ticks have passed since it was cast. Deliberately tight: a
@@ -69,8 +76,13 @@ export const TROLL_CONCEAL_KEY = "2";
 // The Muggle walks the same lane as the bridge, entering from off-screen
 // left, so its cone is a real threat to whoever is fixing the bridge.
 export const MUGGLE_START_POSITION = { x: -40, y: EVENT_POINT_POSITION.y };
-export const MUGGLE_SPEED = PLAYER_SPEED / 2; // px/sec -- half the player's speed
+export const MUGGLE_SPEED = PLAYER_SPEED * 0.25; // px/sec -- a quarter of the player's speed
 export const MUGGLE_FACING = 0; // facing along its direction of travel, +x
+
+// How much extra range, beyond the Muggle's real vision cone, counts as
+// "about to see" the bridge for the first-pass collapse reveal below --
+// a lead-in so the reveal reads as "just before", not "exactly when".
+export const BRIDGE_REVEAL_LEAD_RANGE = VISION_RANGE + 40;
 
 // How long a spell-cast pulse animation stays visible.
 export const EFFECT_DURATION_TICKS = Math.round(TICK_RATE * 0.6);

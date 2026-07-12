@@ -1,5 +1,6 @@
 import {
   ATTACK_COLOR,
+  BRIDGE_REVEAL_LEAD_RANGE,
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   COLLISION_DISTANCE,
@@ -68,6 +69,13 @@ export class Case {
   private bridgeRepaired = false;
   private effects: Effect[] = [];
 
+  // First-pass-only bookkeeping: whether the troll has been dealt with yet
+  // (the race the Muggle must not win), and whether the bridge's collapse
+  // has been "revealed" to the player yet (a scripted cue, not something
+  // the player can act on during first pass -- Reparo stays second-pass-only).
+  private firstPassTrollHandled = false;
+  private firstPassBridgeRevealed = false;
+
   constructor() {
     this.player = new Player(START_POSITION);
     this.ghost = new Ghost(this.recorder);
@@ -84,6 +92,7 @@ export class Case {
   private updateFirstPass(input: InputManager, dtSeconds: number): void {
     this.player.update(input, dtSeconds);
     this.effects = this.effects.filter((e) => this.tick - e.startTick < EFFECT_DURATION_TICKS);
+    this.muggle.update(dtSeconds);
 
     let trollAction: TrollAction = "none";
     if (isPointInCone(this.player.position, this.player.facing, TROLL_POSITION, VISION_HALF_ANGLE, VISION_RANGE)) {
@@ -91,11 +100,31 @@ export class Case {
       else if (input.wasJustPressed(TROLL_CONCEAL_KEY)) trollAction = "conceal";
     }
     if (trollAction !== "none") {
+      this.firstPassTrollHandled = true;
       this.effects.push({
         position: TROLL_POSITION,
         color: trollAction === "attack" ? ATTACK_COLOR : CONCEAL_COLOR,
         startTick: this.tick,
       });
+    }
+
+    // The race: the troll must be dealt with before the Muggle notices it.
+    if (
+      !this.firstPassTrollHandled &&
+      isPointInCone(this.muggle.position, this.muggle.facing, TROLL_POSITION, VISION_HALF_ANGLE, VISION_RANGE)
+    ) {
+      this.triggerParadox("Paradox: the Muggle saw the troll.");
+      return;
+    }
+
+    // A scripted reveal, not a consequence of anything the player did here --
+    // the bridge visibly collapses just before the Muggle would be able to
+    // see it, so the player learns the timing they'll need to beat later.
+    if (
+      !this.firstPassBridgeRevealed &&
+      isPointInCone(this.muggle.position, this.muggle.facing, EVENT_POINT_POSITION, VISION_HALF_ANGLE, BRIDGE_REVEAL_LEAD_RANGE)
+    ) {
+      this.firstPassBridgeRevealed = true;
     }
 
     this.recorder.record({ ...this.player.sample, trollAction });
@@ -236,8 +265,11 @@ export class Case {
 
     this.troll.draw(ctx, this.trollActive);
 
-    ctx.fillStyle = this.bridgeRepaired ? "rgba(102, 187, 106, 0.35)" : "rgba(141, 110, 99, 0.35)";
-    ctx.strokeStyle = this.bridgeRepaired ? "#66bb6a" : "#8d6e63";
+    // During first pass the bridge looks fine until the scripted reveal;
+    // during second pass it's the real, player-controlled repair state.
+    const bridgeLooksBroken = this.phase === "first-pass" ? this.firstPassBridgeRevealed : !this.bridgeRepaired;
+    ctx.fillStyle = bridgeLooksBroken ? "rgba(141, 110, 99, 0.35)" : "rgba(102, 187, 106, 0.35)";
+    ctx.strokeStyle = bridgeLooksBroken ? "#8d6e63" : "#66bb6a";
     ctx.fillRect(
       EVENT_POINT_POSITION.x - PLAYER_SIZE / 2 - 4,
       EVENT_POINT_POSITION.y - PLAYER_SIZE / 2 - 4,
@@ -250,13 +282,13 @@ export class Case {
       PLAYER_SIZE + 8,
       PLAYER_SIZE + 8,
     );
-    drawLabel(ctx, EVENT_POINT_POSITION, this.bridgeRepaired ? "Bridge (repaired)" : "Bridge (collapsed)");
+    drawLabel(ctx, EVENT_POINT_POSITION, bridgeLooksBroken ? "Bridge (collapsed)" : "Bridge (repaired)");
+
+    this.muggle.draw(ctx);
 
     const inSecondPassOrLater = this.phase === "second-pass" || this.phase === "success" || this.phase === "paradox";
 
     if (inSecondPassOrLater) {
-      this.muggle.draw(ctx);
-
       ctx.strokeStyle = "#ffd54f";
       ctx.strokeRect(
         this.rewindTarget.x - PLAYER_SIZE / 2 - 4,
