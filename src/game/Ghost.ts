@@ -1,4 +1,5 @@
 import { PLAYER_SIZE, VISION_HALF_ANGLE, VISION_RANGE } from "./constants";
+import { drawLabel } from "./Draw";
 import type { Recorder } from "./Recorder";
 import type { Sample } from "./types";
 import { drawCone } from "./Vision";
@@ -25,5 +26,6 @@ export class Ghost {
     ctx.fillStyle = "#8a7fff";
     ctx.fillRect(sample.x - PLAYER_SIZE / 2, sample.y - PLAYER_SIZE / 2, PLAYER_SIZE, PLAYER_SIZE);
     ctx.globalAlpha = 1;
+    drawLabel(ctx, sample, "Ghost");
   }
 }

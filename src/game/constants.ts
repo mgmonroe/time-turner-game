@@ -73,3 +73,14 @@ export const TROLL_CONCEAL_KEY = "2";
 export const MUGGLE_START_POSITION = { x: -40, y: EVENT_POINT_POSITION.y };
 export const MUGGLE_SPEED = 80; // px/sec -- slower than the player
 export const MUGGLE_FACING = 0; // facing along its direction of travel, +x
+
+// How long a spell-cast pulse animation stays visible.
+export const EFFECT_DURATION_TICKS = Math.round(TICK_RATE * 0.6);
+
+export const ATTACK_COLOR = "#ef5350";
+export const CONCEAL_COLOR = "#42a5f5";
+export const REPAIR_COLOR = "#66bb6a";
+
+// How dim the troll's body is once neutralized -- a strong, unmissable
+// "it's gone transparent" signal that the spell actually landed.
+export const TROLL_NEUTRALIZED_ALPHA = 0.2;

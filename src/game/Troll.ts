@@ -1,4 +1,5 @@
-import { PLAYER_SIZE, VISION_HALF_ANGLE, VISION_RANGE } from "./constants";
+import { PLAYER_SIZE, TROLL_NEUTRALIZED_ALPHA, VISION_HALF_ANGLE, VISION_RANGE } from "./constants";
+import { drawLabel } from "./Draw";
 import type { Vec2 } from "./types";
 import { drawCone } from "./Vision";
 
@@ -16,12 +17,17 @@ export class Troll {
     if (active) {
       drawCone(ctx, this.position, this.facing, VISION_HALF_ANGLE, VISION_RANGE, "rgba(239, 83, 80, 0.15)");
     }
-    ctx.fillStyle = active ? "#8b3a3a" : "#4a4a4a";
+
+    ctx.globalAlpha = active ? 1 : TROLL_NEUTRALIZED_ALPHA;
+    ctx.fillStyle = "#8b3a3a";
     ctx.fillRect(
       this.position.x - PLAYER_SIZE / 2,
       this.position.y - PLAYER_SIZE / 2,
       PLAYER_SIZE,
       PLAYER_SIZE,
     );
+    ctx.globalAlpha = 1;
+
+    drawLabel(ctx, this.position, active ? "Troll" : "Troll (neutralized)");
   }
 }

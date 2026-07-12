@@ -1,4 +1,5 @@
 import { CANVAS_WIDTH, MUGGLE_SPEED, PLAYER_SIZE, VISION_HALF_ANGLE, VISION_RANGE } from "./constants";
+import { drawLabel } from "./Draw";
 import { clamp, type Vec2 } from "./types";
 import { drawCone } from "./Vision";
 
@@ -26,5 +27,6 @@ export class Muggle {
     drawCone(ctx, this.position, this.facing, VISION_HALF_ANGLE, VISION_RANGE, "rgba(255, 213, 79, 0.15)");
     ctx.fillStyle = "#c9a876";
     ctx.fillRect(this.x - PLAYER_SIZE / 2, this.y - PLAYER_SIZE / 2, PLAYER_SIZE, PLAYER_SIZE);
+    drawLabel(ctx, this.position, "Muggle");
   }
 }

@@ -1,8 +1,11 @@
 import {
+  ATTACK_COLOR,
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   COLLISION_DISTANCE,
+  CONCEAL_COLOR,
   CONCEAL_DURATION_TICKS,
+  EFFECT_DURATION_TICKS,
   EVENT_POINT_POSITION,
   GHOST_ACTIVE_GRACE_TICKS,
   GHOST_APPEAR_DELAY_TICKS,
@@ -12,6 +15,7 @@ import {
   MUGGLE_FACING,
   MUGGLE_START_POSITION,
   PLAYER_SIZE,
+  REPAIR_COLOR,
   RETURN_TOLERANCE,
   RETURN_WINDOW_TICKS,
   START_POSITION,
@@ -23,14 +27,21 @@ import {
   VISION_HALF_ANGLE,
   VISION_RANGE,
 } from "./constants";
+import { drawLabel, drawPulse } from "./Draw";
 import { Ghost } from "./Ghost";
 import type { InputManager } from "./InputManager";
 import { Muggle } from "./Muggle";
 import { Player } from "./Player";
 import { Recorder } from "./Recorder";
 import { Troll } from "./Troll";
-import { distance, type Phase, type Sample, type TrollAction } from "./types";
+import { distance, type Phase, type Sample, type TrollAction, type Vec2 } from "./types";
 import { drawCone, isPointInCone } from "./Vision";
+
+interface Effect {
+  position: Vec2;
+  color: string;
+  startTick: number;
+}
 
 /**
  * Orchestrates "The Collapsed Bridge": First Pass -> Rewind -> Second Pass ->
@@ -57,6 +68,7 @@ export class Case {
   private trollActive = true;
   private trollReactivateAtTick: number | null = null;
   private bridgeRepaired = false;
+  private effects: Effect[] = [];
 
   constructor() {
     this.player = new Player(START_POSITION);
@@ -73,11 +85,19 @@ export class Case {
 
   private updateFirstPass(input: InputManager, dtSeconds: number): void {
     this.player.update(input, dtSeconds);
+    this.effects = this.effects.filter((e) => this.tick - e.startTick < EFFECT_DURATION_TICKS);
 
     let trollAction: TrollAction = "none";
     if (distance(this.player.position, TROLL_POSITION) <= TROLL_INTERACT_RANGE) {
       if (input.wasJustPressed(TROLL_ATTACK_KEY)) trollAction = "attack";
       else if (input.wasJustPressed(TROLL_CONCEAL_KEY)) trollAction = "conceal";
+    }
+    if (trollAction !== "none") {
+      this.effects.push({
+        position: TROLL_POSITION,
+        color: trollAction === "attack" ? ATTACK_COLOR : CONCEAL_COLOR,
+        startTick: this.tick,
+      });
     }
 
     this.recorder.record({ ...this.player.sample, trollAction });
@@ -103,12 +123,14 @@ export class Case {
     this.trollActive = true;
     this.trollReactivateAtTick = null;
     this.bridgeRepaired = false;
+    this.effects = [];
   }
 
   private updateSecondPass(input: InputManager, dtSeconds: number): void {
     this.player.update(input, dtSeconds);
     this.tick++;
 
+    this.effects = this.effects.filter((e) => this.tick - e.startTick < EFFECT_DURATION_TICKS);
     this.muggle.update(dtSeconds);
 
     if (!this.trollActive && this.trollReactivateAtTick !== null && this.tick >= this.trollReactivateAtTick) {
@@ -135,6 +157,11 @@ export class Case {
         }
 
         if (ghostSample.trollAction !== "none") {
+          this.effects.push({
+            position: TROLL_POSITION,
+            color: ghostSample.trollAction === "attack" ? ATTACK_COLOR : CONCEAL_COLOR,
+            startTick: this.tick,
+          });
           this.trollActive = false;
           if (ghostSample.trollAction === "attack") {
             if (distance(TROLL_POSITION, this.muggle.position) <= LOUD_ALERT_RADIUS) {
@@ -165,6 +192,7 @@ export class Case {
         return;
       }
       this.bridgeRepaired = true;
+      this.effects.push({ position: EVENT_POINT_POSITION, color: REPAIR_COLOR, startTick: this.tick });
     }
 
     // The ghost has reached the return spot and vanished back into the
@@ -210,13 +238,21 @@ export class Case {
 
     this.troll.draw(ctx, this.trollActive);
 
-    ctx.strokeStyle = "#8d6e63";
+    ctx.fillStyle = this.bridgeRepaired ? "rgba(102, 187, 106, 0.35)" : "rgba(141, 110, 99, 0.35)";
+    ctx.strokeStyle = this.bridgeRepaired ? "#66bb6a" : "#8d6e63";
+    ctx.fillRect(
+      EVENT_POINT_POSITION.x - PLAYER_SIZE / 2 - 4,
+      EVENT_POINT_POSITION.y - PLAYER_SIZE / 2 - 4,
+      PLAYER_SIZE + 8,
+      PLAYER_SIZE + 8,
+    );
     ctx.strokeRect(
       EVENT_POINT_POSITION.x - PLAYER_SIZE / 2 - 4,
       EVENT_POINT_POSITION.y - PLAYER_SIZE / 2 - 4,
       PLAYER_SIZE + 8,
       PLAYER_SIZE + 8,
     );
+    drawLabel(ctx, EVENT_POINT_POSITION, this.bridgeRepaired ? "Bridge (repaired)" : "Bridge (collapsed)");
 
     const inSecondPassOrLater = this.phase === "second-pass" || this.phase === "success" || this.phase === "paradox";
 
@@ -244,5 +280,10 @@ export class Case {
 
     const color = this.phase === "paradox" ? "#ef5350" : this.phase === "first-pass" ? "#4dd0e1" : "#ffd54f";
     this.player.draw(ctx, color);
+
+    for (const effect of this.effects) {
+      const progress = (this.tick - effect.startTick) / EFFECT_DURATION_TICKS;
+      drawPulse(ctx, effect.position, progress, effect.color);
+    }
   }
 }

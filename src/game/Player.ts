@@ -1,6 +1,7 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, PLAYER_SIZE, PLAYER_SPEED } from "./constants";
 import { clamp, type Sample, type Vec2 } from "./types";
 import type { InputManager } from "./InputManager";
+import { drawLabel } from "./Draw";
 
 export class Player {
   x: number;
@@ -53,5 +54,6 @@ export class Player {
   draw(ctx: CanvasRenderingContext2D, color: string): void {
     ctx.fillStyle = color;
     ctx.fillRect(this.x - PLAYER_SIZE / 2, this.y - PLAYER_SIZE / 2, PLAYER_SIZE, PLAYER_SIZE);
+    drawLabel(ctx, this.position, "You");
   }
 }
