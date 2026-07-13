@@ -1,39 +1,39 @@
 import {
-  ATTACK_COLOR,
-  BRIDGE_REVEAL_LEAD_RANGE,
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   COLLISION_DISTANCE,
-  CONCEAL_COLOR,
-  CONCEAL_DURATION_TICKS,
+  DISRUPT_COLOR,
   EFFECT_DURATION_TICKS,
   EVENT_POINT_POSITION,
   GHOST_ACTIVE_GRACE_TICKS,
   GHOST_APPEAR_DELAY_TICKS,
   INTERACT_KEY,
   LOUD_ALERT_RADIUS,
-  MUGGLE_FACING,
-  MUGGLE_START_POSITION,
+  MUFFLE_COLOR,
+  MUFFLE_DURATION_TICKS,
   PLAYER_SIZE,
+  PROCTOR_FACING,
+  PROCTOR_START_POSITION,
   REPAIR_COLOR,
   RETURN_TOLERANCE,
   RETURN_WINDOW_TICKS,
+  SENTINEL_DISRUPT_KEY,
+  SENTINEL_FACING,
+  SENTINEL_MUFFLE_KEY,
+  SENTINEL_POSITION,
   START_POSITION,
-  TROLL_ATTACK_KEY,
-  TROLL_CONCEAL_KEY,
-  TROLL_FACING,
-  TROLL_POSITION,
   VISION_HALF_ANGLE,
   VISION_RANGE,
+  WALKWAY_REVEAL_LEAD_RANGE,
 } from "./constants";
 import { drawLabel, drawPulse } from "./Draw";
 import { Ghost } from "./Ghost";
 import type { InputManager } from "./InputManager";
-import { Muggle } from "./Muggle";
 import { Player } from "./Player";
+import { Proctor } from "./Proctor";
 import { Recorder } from "./Recorder";
-import { Troll } from "./Troll";
-import { distance, type Phase, type Sample, type TrollAction, type Vec2 } from "./types";
+import { Sentinel } from "./Sentinel";
+import { distance, type Phase, type Sample, type SentinelAction, type Vec2 } from "./types";
 import { drawCone, isPointInCone } from "./Vision";
 
 interface Effect {
@@ -43,11 +43,11 @@ interface Effect {
 }
 
 /**
- * Orchestrates "The Collapsed Bridge": First Pass -> Rewind -> Second Pass ->
- * Resolution, enforcing the three foundational rules plus this case's own
- * objective. First pass is genuinely solvable (neutralize the troll); second
- * pass is the real puzzle (repair the bridge unseen by the ghost, the troll,
- * and the Muggle, then return in time).
+ * Orchestrates "The Apprentice's Trial": First Pass -> Rewind -> Second Pass ->
+ * Resolution, enforcing the three foundational rules plus this job's own
+ * objective. First pass is genuinely solvable (neutralize the Sentinel);
+ * second pass is the real puzzle (repair the walkway unseen by the ghost,
+ * the Sentinel, and the Proctor, then return in time).
  */
 export class Case {
   phase: Phase = "first-pass";
@@ -57,25 +57,25 @@ export class Case {
   readonly player: Player;
   private readonly recorder = new Recorder();
   private readonly ghost: Ghost;
-  private readonly troll = new Troll(TROLL_POSITION, TROLL_FACING);
-  private muggle = new Muggle(MUGGLE_START_POSITION, MUGGLE_FACING);
+  private readonly sentinel = new Sentinel(SENTINEL_POSITION, SENTINEL_FACING);
+  private proctor = new Proctor(PROCTOR_START_POSITION, PROCTOR_FACING);
   private recordedLength = 0;
   // The position the first pass was at when R was pressed — the second
-  // pass must return here, not to the scene's original start.
-  private rewindTarget: Sample = { ...START_POSITION, facing: 0, trollAction: "none" };
+  // pass must return here, not to the vault's entry point.
+  private rewindTarget: Sample = { ...START_POSITION, facing: 0, sentinelAction: "none" };
 
-  private trollActive = true;
-  private trollReactivateAtTick: number | null = null;
-  private bridgeRepaired = false;
+  private sentinelActive = true;
+  private sentinelReactivateAtTick: number | null = null;
+  private walkwayRepaired = false;
   private effects: Effect[] = [];
 
-  // First-pass-only bookkeeping: whether the troll has been dealt with yet
-  // (the race the Muggle must not win), and whether the bridge has flipped
+  // First-pass-only bookkeeping: whether the Sentinel has been dealt with yet
+  // (the race the Proctor must not win), and whether the walkway has flipped
   // from looking collapsed to looking repaired yet (a scripted cue, not
   // something the player can act on during first pass -- Reparo stays
   // second-pass-only).
-  private firstPassTrollHandled = false;
-  private firstPassBridgeRevealed = false;
+  private firstPassSentinelHandled = false;
+  private firstPassWalkwayRevealed = false;
 
   constructor() {
     this.player = new Player(START_POSITION);
@@ -93,43 +93,43 @@ export class Case {
   private updateFirstPass(input: InputManager, dtSeconds: number): void {
     this.player.update(input, dtSeconds);
     this.effects = this.effects.filter((e) => this.tick - e.startTick < EFFECT_DURATION_TICKS);
-    this.muggle.update(dtSeconds, this.firstPassBridgeRevealed);
+    this.proctor.update(dtSeconds, this.firstPassWalkwayRevealed);
 
-    let trollAction: TrollAction = "none";
-    if (isPointInCone(this.player.position, this.player.facing, TROLL_POSITION, VISION_HALF_ANGLE, VISION_RANGE)) {
-      if (input.wasJustPressed(TROLL_ATTACK_KEY)) trollAction = "attack";
-      else if (input.wasJustPressed(TROLL_CONCEAL_KEY)) trollAction = "conceal";
+    let sentinelAction: SentinelAction = "none";
+    if (isPointInCone(this.player.position, this.player.facing, SENTINEL_POSITION, VISION_HALF_ANGLE, VISION_RANGE)) {
+      if (input.wasJustPressed(SENTINEL_DISRUPT_KEY)) sentinelAction = "disrupt";
+      else if (input.wasJustPressed(SENTINEL_MUFFLE_KEY)) sentinelAction = "muffle";
     }
-    if (trollAction !== "none") {
-      this.firstPassTrollHandled = true;
+    if (sentinelAction !== "none") {
+      this.firstPassSentinelHandled = true;
       this.effects.push({
-        position: TROLL_POSITION,
-        color: trollAction === "attack" ? ATTACK_COLOR : CONCEAL_COLOR,
+        position: SENTINEL_POSITION,
+        color: sentinelAction === "disrupt" ? DISRUPT_COLOR : MUFFLE_COLOR,
         startTick: this.tick,
       });
     }
 
-    // The race: the troll must be dealt with before the Muggle notices it.
+    // The race: the Sentinel must be dealt with before the Proctor notices it.
     if (
-      !this.firstPassTrollHandled &&
-      isPointInCone(this.muggle.position, this.muggle.facing, TROLL_POSITION, VISION_HALF_ANGLE, VISION_RANGE)
+      !this.firstPassSentinelHandled &&
+      isPointInCone(this.proctor.position, this.proctor.facing, SENTINEL_POSITION, VISION_HALF_ANGLE, VISION_RANGE)
     ) {
-      this.triggerParadox("Paradox: the Muggle saw the troll.");
+      this.triggerParadox("Paradox: the Proctor's rounds reached the Sentinel before it was disarmed.");
       return;
     }
 
     // A scripted reveal, not a consequence of anything the player did here --
-    // the bridge visibly flips to looking repaired just before the Muggle
+    // the walkway visibly flips to looking repaired just before the Proctor
     // would be able to see it, so the player learns the timing they'll
     // need to beat later (in second pass, for real).
     if (
-      !this.firstPassBridgeRevealed &&
-      isPointInCone(this.muggle.position, this.muggle.facing, EVENT_POINT_POSITION, VISION_HALF_ANGLE, BRIDGE_REVEAL_LEAD_RANGE)
+      !this.firstPassWalkwayRevealed &&
+      isPointInCone(this.proctor.position, this.proctor.facing, EVENT_POINT_POSITION, VISION_HALF_ANGLE, WALKWAY_REVEAL_LEAD_RANGE)
     ) {
-      this.firstPassBridgeRevealed = true;
+      this.firstPassWalkwayRevealed = true;
     }
 
-    this.recorder.record({ ...this.player.sample, trollAction });
+    this.recorder.record({ ...this.player.sample, sentinelAction });
     this.tick++;
 
     if (input.wasJustPressed("r")) {
@@ -142,16 +142,16 @@ export class Case {
     this.rewindTarget = this.recorder.at(this.recordedLength - 1) ?? {
       ...START_POSITION,
       facing: 0,
-      trollAction: "none",
+      sentinelAction: "none",
     };
     this.phase = "second-pass";
     this.tick = 0;
     this.player.teleportTo(START_POSITION);
 
-    this.muggle = new Muggle(MUGGLE_START_POSITION, MUGGLE_FACING);
-    this.trollActive = true;
-    this.trollReactivateAtTick = null;
-    this.bridgeRepaired = false;
+    this.proctor = new Proctor(PROCTOR_START_POSITION, PROCTOR_FACING);
+    this.sentinelActive = true;
+    this.sentinelReactivateAtTick = null;
+    this.walkwayRepaired = false;
     this.effects = [];
   }
 
@@ -160,11 +160,11 @@ export class Case {
     this.tick++;
 
     this.effects = this.effects.filter((e) => this.tick - e.startTick < EFFECT_DURATION_TICKS);
-    this.muggle.update(dtSeconds, this.bridgeRepaired);
+    this.proctor.update(dtSeconds, this.walkwayRepaired);
 
-    if (!this.trollActive && this.trollReactivateAtTick !== null && this.tick >= this.trollReactivateAtTick) {
-      this.trollActive = true;
-      this.trollReactivateAtTick = null;
+    if (!this.sentinelActive && this.sentinelReactivateAtTick !== null && this.tick >= this.sentinelReactivateAtTick) {
+      this.sentinelActive = true;
+      this.sentinelReactivateAtTick = null;
     }
 
     // The ghost hasn't "arrived" yet — the player gets a head start to move
@@ -185,44 +185,44 @@ export class Case {
           }
         }
 
-        if (ghostSample.trollAction !== "none") {
+        if (ghostSample.sentinelAction !== "none") {
           this.effects.push({
-            position: TROLL_POSITION,
-            color: ghostSample.trollAction === "attack" ? ATTACK_COLOR : CONCEAL_COLOR,
+            position: SENTINEL_POSITION,
+            color: ghostSample.sentinelAction === "disrupt" ? DISRUPT_COLOR : MUFFLE_COLOR,
             startTick: this.tick,
           });
-          this.trollActive = false;
-          if (ghostSample.trollAction === "attack") {
-            if (distance(TROLL_POSITION, this.muggle.position) <= LOUD_ALERT_RADIUS) {
-              this.triggerParadox("Paradox: the Muggle heard the commotion.");
+          this.sentinelActive = false;
+          if (ghostSample.sentinelAction === "disrupt") {
+            if (distance(SENTINEL_POSITION, this.proctor.position) <= LOUD_ALERT_RADIUS) {
+              this.triggerParadox("Paradox: the Proctor heard the disruption.");
               return;
             }
           } else {
-            this.trollReactivateAtTick = this.tick + CONCEAL_DURATION_TICKS;
+            this.sentinelReactivateAtTick = this.tick + MUFFLE_DURATION_TICKS;
           }
         }
       }
     }
 
     if (
-      !this.bridgeRepaired &&
+      !this.walkwayRepaired &&
       input.wasJustPressed(INTERACT_KEY) &&
       isPointInCone(this.player.position, this.player.facing, EVENT_POINT_POSITION, VISION_HALF_ANGLE, VISION_RANGE)
     ) {
       if (
-        this.trollActive &&
-        isPointInCone(TROLL_POSITION, TROLL_FACING, this.player.position, VISION_HALF_ANGLE, VISION_RANGE)
+        this.sentinelActive &&
+        isPointInCone(SENTINEL_POSITION, SENTINEL_FACING, this.player.position, VISION_HALF_ANGLE, VISION_RANGE)
       ) {
-        this.triggerParadox("Paradox: the troll saw you.");
+        this.triggerParadox("Paradox: the Sentinel spotted you.");
         return;
       }
       if (
-        isPointInCone(this.muggle.position, this.muggle.facing, EVENT_POINT_POSITION, VISION_HALF_ANGLE, VISION_RANGE)
+        isPointInCone(this.proctor.position, this.proctor.facing, EVENT_POINT_POSITION, VISION_HALF_ANGLE, VISION_RANGE)
       ) {
-        this.triggerParadox("Paradox: the Muggle saw the bridge repair itself.");
+        this.triggerParadox("Paradox: the Proctor saw the walkway repair itself.");
         return;
       }
-      this.bridgeRepaired = true;
+      this.walkwayRepaired = true;
       this.effects.push({ position: EVENT_POINT_POSITION, color: REPAIR_COLOR, startTick: this.tick });
     }
 
@@ -230,17 +230,17 @@ export class Case {
     // timeline. The player now has a real window to physically get there
     // themselves and close the loop.
     if (ghostTick >= this.recordedLength) {
-      if (this.bridgeRepaired && distance(this.player.position, this.rewindTarget) <= RETURN_TOLERANCE) {
+      if (this.walkwayRepaired && distance(this.player.position, this.rewindTarget) <= RETURN_TOLERANCE) {
         this.phase = "success";
-        this.message = "Loop closed. Officially, nothing ever happened.";
+        this.message = "Trial cleared. No one will ever know how.";
         return;
       }
       const closingTick = ghostTick - this.recordedLength;
       if (closingTick >= RETURN_WINDOW_TICKS) {
         this.triggerParadox(
-          this.bridgeRepaired
+          this.walkwayRepaired
             ? "Paradox: you failed to return to the point where you rewound, in time."
-            : "Paradox: the bridge was never repaired — the Muggle wandered toward the troll.",
+            : "Paradox: the walkway was never repaired — the Proctor's rounds reached the Sentinel.",
         );
       }
     }
@@ -267,15 +267,15 @@ export class Case {
       PLAYER_SIZE + 8,
     );
 
-    this.troll.draw(ctx, this.trollActive);
+    this.sentinel.draw(ctx, this.sentinelActive);
 
-    // During first pass the bridge looks collapsed until the scripted
+    // During first pass the walkway looks collapsed until the scripted
     // reveal, when it flips to looking repaired -- as if the timeline
-    // expects it to be fixed by the time the Muggle gets there, even
+    // expects it to be fixed by the time the Proctor gets there, even
     // though the player never touched it (that's second pass's job).
-    const bridgeLooksBroken = this.phase === "first-pass" ? !this.firstPassBridgeRevealed : !this.bridgeRepaired;
-    ctx.fillStyle = bridgeLooksBroken ? "rgba(141, 110, 99, 0.35)" : "rgba(102, 187, 106, 0.35)";
-    ctx.strokeStyle = bridgeLooksBroken ? "#8d6e63" : "#66bb6a";
+    const walkwayLooksBroken = this.phase === "first-pass" ? !this.firstPassWalkwayRevealed : !this.walkwayRepaired;
+    ctx.fillStyle = walkwayLooksBroken ? "rgba(141, 110, 99, 0.35)" : "rgba(102, 187, 106, 0.35)";
+    ctx.strokeStyle = walkwayLooksBroken ? "#8d6e63" : "#66bb6a";
     ctx.fillRect(
       EVENT_POINT_POSITION.x - PLAYER_SIZE / 2 - 4,
       EVENT_POINT_POSITION.y - PLAYER_SIZE / 2 - 4,
@@ -288,9 +288,9 @@ export class Case {
       PLAYER_SIZE + 8,
       PLAYER_SIZE + 8,
     );
-    drawLabel(ctx, EVENT_POINT_POSITION, bridgeLooksBroken ? "Bridge (collapsed)" : "Bridge (repaired)");
+    drawLabel(ctx, EVENT_POINT_POSITION, walkwayLooksBroken ? "Walkway (collapsed)" : "Walkway (repaired)");
 
-    this.muggle.draw(ctx);
+    this.proctor.draw(ctx);
 
     const inSecondPassOrLater = this.phase === "second-pass" || this.phase === "success" || this.phase === "paradox";
 

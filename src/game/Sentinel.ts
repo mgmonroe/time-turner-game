@@ -1,10 +1,10 @@
-import { PLAYER_SIZE, TROLL_NEUTRALIZED_ALPHA, VISION_HALF_ANGLE, VISION_RANGE } from "./constants";
+import { PLAYER_SIZE, SENTINEL_NEUTRALIZED_ALPHA, VISION_HALF_ANGLE, VISION_RANGE } from "./constants";
 import { drawLabel } from "./Draw";
 import type { Vec2 } from "./types";
 import { drawCone } from "./Vision";
 
-/** A stationary hazard. Its cone is only a threat while `active`. */
-export class Troll {
+/** A stationary guardian construct. Its cone is only a threat while `active`. */
+export class Sentinel {
   readonly position: Vec2;
   readonly facing: number;
 
@@ -18,7 +18,7 @@ export class Troll {
       drawCone(ctx, this.position, this.facing, VISION_HALF_ANGLE, VISION_RANGE, "rgba(239, 83, 80, 0.15)");
     }
 
-    ctx.globalAlpha = active ? 1 : TROLL_NEUTRALIZED_ALPHA;
+    ctx.globalAlpha = active ? 1 : SENTINEL_NEUTRALIZED_ALPHA;
     ctx.fillStyle = "#8b3a3a";
     ctx.fillRect(
       this.position.x - PLAYER_SIZE / 2,
@@ -28,6 +28,6 @@ export class Troll {
     );
     ctx.globalAlpha = 1;
 
-    drawLabel(ctx, this.position, active ? "Troll" : "Troll (neutralized)");
+    drawLabel(ctx, this.position, active ? "Sentinel" : "Sentinel (neutralized)");
   }
 }
