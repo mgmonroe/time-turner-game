@@ -93,7 +93,7 @@ export class Case {
   private updateFirstPass(input: InputManager, dtSeconds: number): void {
     this.player.update(input, dtSeconds);
     this.effects = this.effects.filter((e) => this.tick - e.startTick < EFFECT_DURATION_TICKS);
-    this.muggle.update(dtSeconds);
+    this.muggle.update(dtSeconds, this.firstPassBridgeRevealed);
 
     let trollAction: TrollAction = "none";
     if (isPointInCone(this.player.position, this.player.facing, TROLL_POSITION, VISION_HALF_ANGLE, VISION_RANGE)) {
@@ -160,7 +160,7 @@ export class Case {
     this.tick++;
 
     this.effects = this.effects.filter((e) => this.tick - e.startTick < EFFECT_DURATION_TICKS);
-    this.muggle.update(dtSeconds);
+    this.muggle.update(dtSeconds, this.bridgeRepaired);
 
     if (!this.trollActive && this.trollReactivateAtTick !== null && this.tick >= this.trollReactivateAtTick) {
       this.trollActive = true;
