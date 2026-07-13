@@ -216,8 +216,10 @@ export class Case {
         this.triggerParadox("Paradox: the troll saw you.");
         return;
       }
-      if (isPointInCone(this.muggle.position, this.muggle.facing, this.player.position, VISION_HALF_ANGLE, VISION_RANGE)) {
-        this.triggerParadox("Paradox: the Muggle saw you repairing the bridge.");
+      if (
+        isPointInCone(this.muggle.position, this.muggle.facing, EVENT_POINT_POSITION, VISION_HALF_ANGLE, VISION_RANGE)
+      ) {
+        this.triggerParadox("Paradox: the Muggle saw the bridge repair itself.");
         return;
       }
       this.bridgeRepaired = true;
