@@ -4,8 +4,10 @@ import type { Vec2 } from "./types";
 import { drawCone } from "./Vision";
 
 // Where the Muggle's advance halts while the bridge is out -- its leading
-// edge stops just short of the bridge marker rather than overlapping it.
-const BRIDGE_STOP_X = EVENT_POINT_POSITION.x - PLAYER_SIZE;
+// edge stops just short of the bridge marker rather than overlapping it,
+// approaching from either side.
+const BRIDGE_STOP_X_FROM_LEFT = EVENT_POINT_POSITION.x - PLAYER_SIZE;
+const BRIDGE_STOP_X_FROM_RIGHT = EVENT_POINT_POSITION.x + PLAYER_SIZE;
 
 /** A moving hazard on a fixed path -- constant velocity, no input, never recorded. */
 export class Muggle {
@@ -24,13 +26,22 @@ export class Muggle {
   }
 
   update(dtSeconds: number, bridgeCrossable: boolean): void {
-    // No lower bound -- the Muggle starts off-screen to the left on purpose
-    // and should walk smoothly into view, not snap in on its first tick.
+    // Only clamp the bound in the direction of travel -- the Muggle starts
+    // off-screen (on whichever side is opposite its direction of travel) on
+    // purpose and should walk smoothly into view, not snap in on its first
+    // tick because the *other* bound clamped it early.
     // While the bridge is out, it can't cross -- it just halts there
     // (still a live hazard, cone and all) until the bridge is repaired,
     // then resumes from wherever it stopped.
-    const maxX = bridgeCrossable ? CANVAS_WIDTH : Math.min(CANVAS_WIDTH, BRIDGE_STOP_X);
-    this.x = Math.min(this.x + Math.cos(this.facing) * MUGGLE_SPEED * dtSeconds, maxX);
+    const step = Math.cos(this.facing) * MUGGLE_SPEED * dtSeconds;
+    const nextX = this.x + step;
+    if (step >= 0) {
+      const maxX = bridgeCrossable ? CANVAS_WIDTH : Math.min(CANVAS_WIDTH, BRIDGE_STOP_X_FROM_LEFT);
+      this.x = Math.min(nextX, maxX);
+    } else {
+      const minX = bridgeCrossable ? 0 : Math.max(0, BRIDGE_STOP_X_FROM_RIGHT);
+      this.x = Math.max(nextX, minX);
+    }
   }
 
   draw(ctx: CanvasRenderingContext2D): void {

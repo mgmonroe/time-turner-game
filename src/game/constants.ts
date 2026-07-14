@@ -73,11 +73,13 @@ export const CONCEAL_DURATION_TICKS = TICK_RATE * 1.5;
 export const TROLL_ATTACK_KEY = "1";
 export const TROLL_CONCEAL_KEY = "2";
 
-// The Muggle walks the same lane as the bridge, entering from off-screen
-// left, so its cone is a real threat to whoever is fixing the bridge.
-export const MUGGLE_START_POSITION = { x: -40, y: EVENT_POINT_POSITION.y };
+// The Muggle walks the same lane as the bridge, entering from off-screen on
+// the opposite side from where the player starts (player starts at the left,
+// so the Muggle enters from the right and walks left), so its cone is a
+// real threat to whoever is fixing the bridge.
+export const MUGGLE_START_POSITION = { x: CANVAS_WIDTH + 40, y: EVENT_POINT_POSITION.y };
 export const MUGGLE_SPEED = PLAYER_SPEED * 0.25; // px/sec -- a quarter of the player's speed
-export const MUGGLE_FACING = 0; // facing along its direction of travel, +x
+export const MUGGLE_FACING = Math.PI; // facing along its direction of travel, -x
 
 // How much extra range, beyond the Muggle's real vision cone, counts as
 // "about to see" the bridge for the first-pass collapse reveal below --
