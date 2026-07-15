@@ -57,21 +57,19 @@ export const TROLL_FACING = Math.atan2(
   EVENT_POINT_POSITION.x - TROLL_POSITION.x,
 );
 
-// Attack is loud: if the Muggle is within this radius when it's cast, the
-// commotion gives the game away regardless of line of sight. Comfortably
-// above the ~60px minimum possible distance between the Muggle's lane
-// (y=250) and the troll (y=310), so timing the cast relative to the
-// Muggle's position is a real choice, not a foregone conclusion either way.
-export const LOUD_ALERT_RADIUS = 100;
+// The Concealment Charm is the only spell available in this scenario --
+// no offensive "attack" option, in keeping with the Charms/Transfiguration/
+// Potions tone (no combat magic). It's quiet, but wears off -- the troll
+// reactivates as a live hazard once this many ticks have passed since it was
+// cast, both as a hazard to the player (second pass) and as cover from the
+// Muggle's cone (both passes) -- casting it too early relative to the
+// Muggle's approach lets it expire before the Muggle has passed. 2 seconds
+// widens that timing window from the original 1-second cut; re-verify
+// solvability (and that there's still real pressure, not just slack) if
+// this changes again.
+export const CONCEAL_DURATION_TICKS = TICK_RATE * 2;
 
-// Conceal is quiet but wears off -- the troll reactivates as a live hazard
-// once this many ticks have passed since it was cast. Deliberately tight: a
-// player already positioned at the bridge when the ghost casts this should
-// have just enough time to react and repair it, not enough to dawdle.
-export const CONCEAL_DURATION_TICKS = TICK_RATE * 1.5;
-
-export const TROLL_ATTACK_KEY = "1";
-export const TROLL_CONCEAL_KEY = "2";
+export const CONCEAL_KEY = "1";
 
 // The Muggle walks the same lane as the bridge, entering from off-screen on
 // the opposite side from where the player starts (player starts at the left,
@@ -89,7 +87,6 @@ export const BRIDGE_REVEAL_LEAD_RANGE = VISION_RANGE + 40;
 // How long a spell-cast pulse animation stays visible.
 export const EFFECT_DURATION_TICKS = Math.round(TICK_RATE * 0.6);
 
-export const ATTACK_COLOR = "#ef5350";
 export const CONCEAL_COLOR = "#42a5f5";
 export const REPAIR_COLOR = "#66bb6a";
 

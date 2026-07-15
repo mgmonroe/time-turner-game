@@ -1,17 +1,16 @@
 import {
-  ATTACK_COLOR,
   BRIDGE_REVEAL_LEAD_RANGE,
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   COLLISION_DISTANCE,
   CONCEAL_COLOR,
   CONCEAL_DURATION_TICKS,
+  CONCEAL_KEY,
   EFFECT_DURATION_TICKS,
   EVENT_POINT_POSITION,
   GHOST_ACTIVE_GRACE_TICKS,
   GHOST_APPEAR_DELAY_TICKS,
   INTERACT_KEY,
-  LOUD_ALERT_RADIUS,
   MUGGLE_FACING,
   MUGGLE_START_POSITION,
   PLAYER_SIZE,
@@ -19,8 +18,6 @@ import {
   RETURN_TOLERANCE,
   RETURN_WINDOW_TICKS,
   START_POSITION,
-  TROLL_ATTACK_KEY,
-  TROLL_CONCEAL_KEY,
   TROLL_FACING,
   TROLL_POSITION,
   VISION_HALF_ANGLE,
@@ -64,17 +61,20 @@ export class Case {
   // pass must return here, not to the scene's original start.
   private rewindTarget: Sample = { ...START_POSITION, facing: 0, trollAction: "none" };
 
+  // trollActive is the single source of truth for whether the troll is
+  // currently visible/dangerous -- while concealed (false), it's hidden from
+  // the Muggle's cone *and* can't spot the player itself. It reactivates on
+  // its own after CONCEAL_DURATION_TICKS, in both passes, which is what
+  // creates the timing pressure: cast it too early relative to the Muggle's
+  // approach and it wears off before the Muggle has passed.
   private trollActive = true;
   private trollReactivateAtTick: number | null = null;
   private bridgeRepaired = false;
   private effects: Effect[] = [];
 
-  // First-pass-only bookkeeping: whether the troll has been dealt with yet
-  // (the race the Muggle must not win), and whether the bridge has flipped
-  // from looking collapsed to looking repaired yet (a scripted cue, not
-  // something the player can act on during first pass -- Reparo stays
-  // second-pass-only).
-  private firstPassTrollHandled = false;
+  // First-pass-only bookkeeping: whether the bridge has flipped from looking
+  // collapsed to looking repaired yet (a scripted cue, not something the
+  // player can act on during first pass -- Reparo stays second-pass-only).
   private firstPassBridgeRevealed = false;
 
   constructor() {
@@ -95,23 +95,28 @@ export class Case {
     this.effects = this.effects.filter((e) => this.tick - e.startTick < EFFECT_DURATION_TICKS);
     this.muggle.update(dtSeconds, this.firstPassBridgeRevealed);
 
-    let trollAction: TrollAction = "none";
-    if (isPointInCone(this.player.position, this.player.facing, TROLL_POSITION, VISION_HALF_ANGLE, VISION_RANGE)) {
-      if (input.wasJustPressed(TROLL_ATTACK_KEY)) trollAction = "attack";
-      else if (input.wasJustPressed(TROLL_CONCEAL_KEY)) trollAction = "conceal";
-    }
-    if (trollAction !== "none") {
-      this.firstPassTrollHandled = true;
-      this.effects.push({
-        position: TROLL_POSITION,
-        color: trollAction === "attack" ? ATTACK_COLOR : CONCEAL_COLOR,
-        startTick: this.tick,
-      });
+    if (!this.trollActive && this.trollReactivateAtTick !== null && this.tick >= this.trollReactivateAtTick) {
+      this.trollActive = true;
+      this.trollReactivateAtTick = null;
     }
 
-    // The race: the troll must be dealt with before the Muggle notices it.
+    let trollAction: TrollAction = "none";
     if (
-      !this.firstPassTrollHandled &&
+      isPointInCone(this.player.position, this.player.facing, TROLL_POSITION, VISION_HALF_ANGLE, VISION_RANGE) &&
+      input.wasJustPressed(CONCEAL_KEY)
+    ) {
+      trollAction = "conceal";
+    }
+    if (trollAction !== "none") {
+      this.trollActive = false;
+      this.trollReactivateAtTick = this.tick + CONCEAL_DURATION_TICKS;
+      this.effects.push({ position: TROLL_POSITION, color: CONCEAL_COLOR, startTick: this.tick });
+    }
+
+    // The race: the Muggle must not see the troll while it's unconcealed --
+    // cast too early and the charm wears off before the Muggle has passed.
+    if (
+      this.trollActive &&
       isPointInCone(this.muggle.position, this.muggle.facing, TROLL_POSITION, VISION_HALF_ANGLE, VISION_RANGE)
     ) {
       this.triggerParadox("Paradox: the Muggle saw the troll.");
@@ -160,16 +165,23 @@ export class Case {
     this.tick++;
 
     this.effects = this.effects.filter((e) => this.tick - e.startTick < EFFECT_DURATION_TICKS);
-    this.muggle.update(dtSeconds, this.bridgeRepaired);
+
+    // The ghost hasn't "arrived" yet — the player gets a head start to move
+    // away from the shared spawn point before their past self shows up. The
+    // Muggle is replaying the same original timeline the ghost is, so it
+    // stays put through that same head start rather than getting a free
+    // jump on the ghost -- otherwise its arrival relative to the ghost's
+    // (delayed) troll-concealment cast would drift from how first pass
+    // played out, breaking the timing the player just solved for there.
+    const ghostTick = this.tick - GHOST_APPEAR_DELAY_TICKS;
+    if (ghostTick >= 0) {
+      this.muggle.update(dtSeconds, this.bridgeRepaired);
+    }
 
     if (!this.trollActive && this.trollReactivateAtTick !== null && this.tick >= this.trollReactivateAtTick) {
       this.trollActive = true;
       this.trollReactivateAtTick = null;
     }
-
-    // The ghost hasn't "arrived" yet — the player gets a head start to move
-    // away from the shared spawn point before their past self shows up.
-    const ghostTick = this.tick - GHOST_APPEAR_DELAY_TICKS;
 
     if (ghostTick >= 0 && ghostTick < this.recordedLength) {
       const ghostSample = this.ghost.sampleAt(ghostTick);
@@ -186,22 +198,22 @@ export class Case {
         }
 
         if (ghostSample.trollAction !== "none") {
-          this.effects.push({
-            position: TROLL_POSITION,
-            color: ghostSample.trollAction === "attack" ? ATTACK_COLOR : CONCEAL_COLOR,
-            startTick: this.tick,
-          });
+          this.effects.push({ position: TROLL_POSITION, color: CONCEAL_COLOR, startTick: this.tick });
           this.trollActive = false;
-          if (ghostSample.trollAction === "attack") {
-            if (distance(TROLL_POSITION, this.muggle.position) <= LOUD_ALERT_RADIUS) {
-              this.triggerParadox("Paradox: the Muggle heard the commotion.");
-              return;
-            }
-          } else {
-            this.trollReactivateAtTick = this.tick + CONCEAL_DURATION_TICKS;
-          }
+          this.trollReactivateAtTick = this.tick + CONCEAL_DURATION_TICKS;
         }
       }
+    }
+
+    // Same race as first pass, replayed for real: the Muggle moves
+    // independently of the ghost's timing, so this has to be checked every
+    // tick, not just while the ghost block above is active.
+    if (
+      this.trollActive &&
+      isPointInCone(this.muggle.position, this.muggle.facing, TROLL_POSITION, VISION_HALF_ANGLE, VISION_RANGE)
+    ) {
+      this.triggerParadox("Paradox: the Muggle saw the troll.");
+      return;
     }
 
     if (

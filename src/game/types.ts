@@ -3,7 +3,7 @@ export interface Vec2 {
   y: number;
 }
 
-export type TrollAction = "none" | "attack" | "conceal";
+export type TrollAction = "none" | "conceal";
 
 // A recorded position plus which way the avatar was facing at that instant,
 // in radians (0 = facing along +x). What the ghost replays and what its
