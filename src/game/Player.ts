@@ -1,7 +1,8 @@
-import { CANVAS_HEIGHT, CANVAS_WIDTH, PLAYER_SIZE, PLAYER_SPEED } from "./constants";
+import { CANVAS_HEIGHT, CANVAS_WIDTH, PLAYER_SIZE, PLAYER_SPEED, WALLS } from "./constants";
 import { clamp, type Sample, type Vec2 } from "./types";
 import type { InputManager } from "./InputManager";
 import { drawLabel } from "./Draw";
+import { moveAgainstWalls } from "./Collision";
 
 export class Player {
   x: number;
@@ -47,8 +48,15 @@ export class Player {
       this.facing = Math.atan2(dy, dx);
     }
 
-    this.x = clamp(this.x + dx * PLAYER_SPEED * dtSeconds, PLAYER_SIZE / 2, CANVAS_WIDTH - PLAYER_SIZE / 2);
-    this.y = clamp(this.y + dy * PLAYER_SPEED * dtSeconds, PLAYER_SIZE / 2, CANVAS_HEIGHT - PLAYER_SIZE / 2);
+    const moved = moveAgainstWalls(
+      this.position,
+      PLAYER_SIZE,
+      dx * PLAYER_SPEED * dtSeconds,
+      dy * PLAYER_SPEED * dtSeconds,
+      WALLS,
+    );
+    this.x = clamp(moved.x, PLAYER_SIZE / 2, CANVAS_WIDTH - PLAYER_SIZE / 2);
+    this.y = clamp(moved.y, PLAYER_SIZE / 2, CANVAS_HEIGHT - PLAYER_SIZE / 2);
   }
 
   draw(ctx: CanvasRenderingContext2D, color: string): void {

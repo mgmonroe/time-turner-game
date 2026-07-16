@@ -10,6 +10,17 @@ export function drawLabel(ctx: CanvasRenderingContext2D, pos: Vec2, text: string
   ctx.shadowBlur = 0;
 }
 
+/** A soft glow around a target, indicating an interaction is available. */
+export function drawTargetHighlight(ctx: CanvasRenderingContext2D, pos: Vec2, size: number): void {
+  ctx.strokeStyle = "rgba(255, 245, 157, 0.65)";
+  ctx.lineWidth = 2;
+  ctx.shadowColor = "rgba(255, 245, 157, 0.5)";
+  ctx.shadowBlur = 8;
+  ctx.strokeRect(pos.x - size / 2, pos.y - size / 2, size, size);
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 1;
+}
+
 /** An expanding, fading ring -- a one-off flash marking a spell being cast. */
 export function drawPulse(ctx: CanvasRenderingContext2D, pos: Vec2, progress: number, color: string): void {
   const radius = 8 + progress * 40;

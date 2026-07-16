@@ -32,14 +32,28 @@ refresh rate.
 - Both passes share one `Case.update()`/`draw()` cycle; `phase`
   (`first-pass`/`second-pass`/`success`/`paradox`) drives which branch runs.
 
-**Vision cones are the core detection primitive** (`Vision.ts`):
-`isPointInCone(viewerPos, viewerFacing, target, halfAngle, range)` is reused
-for the player's own cone, the Ghost's cone, and every NPC's cone. Facing is
-derived purely from movement direction (`Player.ts`), not aim-based.
-Interactions (casting a spell, repairing something) trigger when the
-*target* is within the caster's cone — not proximity-based — and hazard
-checks test whether the thing being acted on is visible to a hazard, not
-just whether the player's body is, to avoid off-axis exploits.
+**Vision cones are the detection primitive, proximity is the interaction
+primitive — these are deliberately not the same thing** (`Vision.ts` /
+`Collision.ts`). `isPointInCone(viewerPos, viewerFacing, target, halfAngle,
+range)` is reused for the player's own cone, the Ghost's cone, and every
+NPC's cone, and is reserved for hazard *detection* (can a hazard see you).
+Every player-initiated spell or interaction (Reparo on the bridge, the
+Concealment Charm on the troll, and any future Toolkit spell that acts on a
+specific target) instead uses a short, plain distance check against the
+target — no facing requirement, no cone. Reusing the shared vision cone for
+the player's own reach was tried first and had to be walked back: it let the
+bridge be repaired from a safe pocket outside the corridor's danger zone
+entirely, since a generous 140px cone reaches much farther than the ~80px a
+hazard's cone can actually cover off-axis. Proximity checks are also more
+demanding, not less, since they force the player to be standing somewhere
+genuinely at risk to act — this is the reason to keep using them for new
+Toolkit spells, not just a cleanup preference. Each proximity zone is drawn
+as a highlight ring around its target (see `Case.draw`) so the boundary is
+visible instead of guessable — without it, being out of range reads as "the
+key doesn't work" rather than "you're 15px too far", which is exactly what
+happened before the rings were added. Hazard-vs-target checks (does a hazard
+see the *thing* being acted on, not just the player's body) still use the
+cone, to avoid off-axis exploits there.
 
 **Entities**: `Player` (live controllable avatar), `Ghost` (wraps a
 `Recorder`, replays it), `Troll` (stationary hazard with an active/
@@ -92,6 +106,10 @@ brief.
   impossible"; that was corrected — don't reintroduce it.)
 - Vision-cone-based interaction and hazard-checks-the-target-not-the-player,
   as described above.
+- Player-initiated spells/interactions use a short proximity check against
+  the target, never the shared vision cone — see the Vision/Collision note
+  above. Apply this to every new Toolkit spell, not just the two that exist
+  now.
 
 **Explicitly in progress / unresolved:**
 - The Unspeakable / Statute-of-Secrecy premise (current state of

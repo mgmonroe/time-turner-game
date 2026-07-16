@@ -3,6 +3,14 @@ export interface Vec2 {
   y: number;
 }
 
+/** Axis-aligned solid, positioned by its top-left corner. */
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export type TrollAction = "none" | "conceal";
 
 // A recorded position plus which way the avatar was facing at that instant,

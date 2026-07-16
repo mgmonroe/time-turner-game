@@ -6,11 +6,13 @@ import {
   CONCEAL_COLOR,
   CONCEAL_DURATION_TICKS,
   CONCEAL_KEY,
+  CONCEAL_RANGE,
   EFFECT_DURATION_TICKS,
   EVENT_POINT_POSITION,
   GHOST_ACTIVE_GRACE_TICKS,
   GHOST_APPEAR_DELAY_TICKS,
   INTERACT_KEY,
+  INTERACT_RANGE,
   MUGGLE_FACING,
   MUGGLE_START_POSITION,
   PLAYER_SIZE,
@@ -22,8 +24,9 @@ import {
   TROLL_POSITION,
   VISION_HALF_ANGLE,
   VISION_RANGE,
+  WALLS,
 } from "./constants";
-import { drawLabel, drawPulse } from "./Draw";
+import { drawLabel, drawPulse, drawTargetHighlight } from "./Draw";
 import { Ghost } from "./Ghost";
 import type { InputManager } from "./InputManager";
 import { Muggle } from "./Muggle";
@@ -101,10 +104,7 @@ export class Case {
     }
 
     let trollAction: TrollAction = "none";
-    if (
-      isPointInCone(this.player.position, this.player.facing, TROLL_POSITION, VISION_HALF_ANGLE, VISION_RANGE) &&
-      input.wasJustPressed(CONCEAL_KEY)
-    ) {
+    if (distance(this.player.position, TROLL_POSITION) <= CONCEAL_RANGE && input.wasJustPressed(CONCEAL_KEY)) {
       trollAction = "conceal";
     }
     if (trollAction !== "none") {
@@ -137,7 +137,16 @@ export class Case {
     this.recorder.record({ ...this.player.sample, trollAction });
     this.tick++;
 
-    if (input.wasJustPressed("r")) {
+    // Rewinding before the Muggle has cleared the bridge would let the
+    // player record the bare minimum (walk up, cast, rewind) and skip almost
+    // all of the ghost's presence in second pass -- see game_design_brief.md
+    // notes on this. Requiring the whole encounter to play out first means
+    // the recording (and therefore the ghost's replay) always covers the
+    // full danger window, not just the cast.
+    const muggleHasCrossedBridge = this.muggle.position.x < EVENT_POINT_POSITION.x;
+    this.message = muggleHasCrossedBridge ? "" : "The Time-Turner won't engage yet — let the Muggle cross the bridge first.";
+
+    if (input.wasJustPressed("r") && muggleHasCrossedBridge) {
       this.startSecondPass();
     }
   }
@@ -219,7 +228,7 @@ export class Case {
     if (
       !this.bridgeRepaired &&
       input.wasJustPressed(INTERACT_KEY) &&
-      isPointInCone(this.player.position, this.player.facing, EVENT_POINT_POSITION, VISION_HALF_ANGLE, VISION_RANGE)
+      distance(this.player.position, EVENT_POINT_POSITION) <= INTERACT_RANGE
     ) {
       if (
         this.trollActive &&
@@ -271,6 +280,11 @@ export class Case {
   draw(ctx: CanvasRenderingContext2D): void {
     ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
+    ctx.fillStyle = "#3e3a35";
+    for (const wall of WALLS) {
+      ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
+    }
+
     ctx.strokeStyle = "#555";
     ctx.strokeRect(
       START_POSITION.x - PLAYER_SIZE / 2 - 4,
@@ -280,6 +294,16 @@ export class Case {
     );
 
     this.troll.draw(ctx, this.trollActive);
+
+    // Highlight the troll itself, not a boundary drawn around the player --
+    // the same "this is your target" glow used in most action-adventure
+    // games, so it's obvious *what* becomes actionable, not just *that*
+    // something did.
+    const canCastConceal =
+      this.phase === "first-pass" && this.trollActive && distance(this.player.position, TROLL_POSITION) <= CONCEAL_RANGE;
+    if (canCastConceal) {
+      drawTargetHighlight(ctx, TROLL_POSITION, PLAYER_SIZE + 8);
+    }
 
     // During first pass the bridge looks collapsed until the scripted
     // reveal, when it flips to looking repaired -- as if the timeline
@@ -301,6 +325,12 @@ export class Case {
       PLAYER_SIZE + 8,
     );
     drawLabel(ctx, EVENT_POINT_POSITION, bridgeLooksBroken ? "Bridge (collapsed)" : "Bridge (repaired)");
+
+    const canRepairBridge =
+      this.phase === "second-pass" && !this.bridgeRepaired && distance(this.player.position, EVENT_POINT_POSITION) <= INTERACT_RANGE;
+    if (canRepairBridge) {
+      drawTargetHighlight(ctx, EVENT_POINT_POSITION, PLAYER_SIZE + 8);
+    }
 
     this.muggle.draw(ctx);
 
@@ -332,6 +362,24 @@ export class Case {
     for (const effect of this.effects) {
       const progress = (this.tick - effect.startTick) / EFFECT_DURATION_TICKS;
       drawPulse(ctx, effect.position, progress, effect.color);
+    }
+
+    // A small HUD line reading "Paradox" is easy to miss mid-play -- this
+    // makes a run ending impossible to mistake for input just not working.
+    if (this.phase === "paradox" || this.phase === "success") {
+      ctx.fillStyle = "rgba(10, 10, 14, 0.72)";
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = this.phase === "paradox" ? "#ef5350" : "#66bb6a";
+      ctx.font = "bold 40px system-ui, sans-serif";
+      ctx.fillText(this.phase === "paradox" ? "PARADOX" : "LOOP CLOSED", CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 20);
+
+      ctx.fillStyle = "#e0e0e0";
+      ctx.font = "18px system-ui, sans-serif";
+      ctx.fillText(this.message, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 20);
+      ctx.fillText("Press Enter to try again", CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 50);
+      ctx.textAlign = "left";
     }
   }
 }
