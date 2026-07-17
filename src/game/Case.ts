@@ -177,7 +177,10 @@ export class Case {
     };
     this.phase = "second-pass";
     this.tick = 0;
-    this.player.teleportTo(START_POSITION);
+    // A Time-Turner moves you through time, not space -- the live player
+    // stays exactly where they were standing when they rewound, while the
+    // ghost is the one starting over from the scene's actual beginning.
+    this.player.teleportTo(this.rewindTarget);
 
     this.muggle = new Muggle(MUGGLE_START_POSITION, MUGGLE_FACING);
     this.trollActive = true;
