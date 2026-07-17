@@ -80,6 +80,18 @@ export class Case {
   // player can act on during first pass -- Reparo stays second-pass-only).
   private firstPassBridgeRevealed = false;
 
+  // A cooldown, not a one-shot: recasting the Concealment Charm is fine --
+  // that's normal spellcasting -- but the next cast isn't allowed until
+  // 2x CONCEAL_DURATION_TICKS after the last one. A 1x cooldown (same length
+  // as the charm itself) turned out to allow zero-gap chaining: recast on
+  // the exact tick the old one expires and the troll is never actually
+  // exposed, which is the same "hold it concealed forever" problem in
+  // disguise. 2x guarantees a real exposure window -- a full charm-duration
+  // of dead time -- between when one casting wears off and the next is even
+  // allowed, so recasting to correct a mistimed first attempt is fine, but
+  // chaining casts to blanket the whole first pass isn't.
+  private firstPassNextCastAllowedTick = 0;
+
   constructor() {
     this.player = new Player(START_POSITION);
     this.ghost = new Ghost(this.recorder);
@@ -104,10 +116,15 @@ export class Case {
     }
 
     let trollAction: TrollAction = "none";
-    if (distance(this.player.position, TROLL_POSITION) <= CONCEAL_RANGE && input.wasJustPressed(CONCEAL_KEY)) {
+    if (
+      this.tick >= this.firstPassNextCastAllowedTick &&
+      distance(this.player.position, TROLL_POSITION) <= CONCEAL_RANGE &&
+      input.wasJustPressed(CONCEAL_KEY)
+    ) {
       trollAction = "conceal";
     }
     if (trollAction !== "none") {
+      this.firstPassNextCastAllowedTick = this.tick + CONCEAL_DURATION_TICKS * 2;
       this.trollActive = false;
       this.trollReactivateAtTick = this.tick + CONCEAL_DURATION_TICKS;
       this.effects.push({ position: TROLL_POSITION, color: CONCEAL_COLOR, startTick: this.tick });
@@ -225,18 +242,23 @@ export class Case {
       return;
     }
 
+    // The troll is a hazard to the live player too, continuously -- not just
+    // at the instant Reparo is attempted. Merely walking through its active
+    // cone while approaching the bridge should end the loop, the same way
+    // the ghost's cone does.
+    if (
+      this.trollActive &&
+      isPointInCone(TROLL_POSITION, TROLL_FACING, this.player.position, VISION_HALF_ANGLE, VISION_RANGE)
+    ) {
+      this.triggerParadox("Paradox: the troll saw you.");
+      return;
+    }
+
     if (
       !this.bridgeRepaired &&
       input.wasJustPressed(INTERACT_KEY) &&
       distance(this.player.position, EVENT_POINT_POSITION) <= INTERACT_RANGE
     ) {
-      if (
-        this.trollActive &&
-        isPointInCone(TROLL_POSITION, TROLL_FACING, this.player.position, VISION_HALF_ANGLE, VISION_RANGE)
-      ) {
-        this.triggerParadox("Paradox: the troll saw you.");
-        return;
-      }
       if (
         isPointInCone(this.muggle.position, this.muggle.facing, EVENT_POINT_POSITION, VISION_HALF_ANGLE, VISION_RANGE)
       ) {
