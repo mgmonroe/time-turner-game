@@ -10,6 +10,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npx tsc --noEmit` — typecheck only; there is no separate lint script and no
   automated test suite in this repo, so this is the primary correctness check
 
+## Commit messages
+
+Do not add a `Co-Authored-By: Claude` trailer to commits in this repo — use a
+plain, descriptive commit message only.
+
 ## Architecture
 
 Vanilla TypeScript + HTML5 Canvas 2D — no game engine/framework, zero runtime
