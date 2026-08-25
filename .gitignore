@@ -18,6 +18,9 @@ playwright-report/
 blob-report/
 playwright/.cache/
 
+# Narrative/story content kept out of the public repo
+game_design_brief.md
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

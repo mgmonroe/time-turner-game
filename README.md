@@ -6,9 +6,7 @@ your own past actions ("the ghost") to solve what a single pass couldn't.
 
 The player is a newly recruited Unspeakable, using an illegal long-range
 Time-Turner to quietly avert Statute-of-Secrecy breaches before they're ever
-witnessed. See [`game_design_brief.md`](./game_design_brief.md) for the full
-narrative and design brief, and [`CLAUDE.md`](./CLAUDE.md) for the technical
-architecture.
+witnessed. See [`CLAUDE.md`](./CLAUDE.md) for the technical architecture.
 
 ## Status
 
