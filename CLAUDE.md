@@ -96,8 +96,10 @@ timing-sensitive.
 
 ## Design context
 
-See `game_design_brief.md` for the full narrative and mechanical design
-brief.
+The narrative/premise brief (`game_design_brief.md`) is intentionally kept
+out of this repo (gitignored) to keep the story private. Ask the project
+owner for it if narrative context is needed for a task — the technical
+rules below don't depend on it.
 
 **Settled:**
 - The three foundational rules — limited rewind budget, no collision with
@@ -117,12 +119,11 @@ brief.
   now.
 
 **Explicitly in progress / unresolved:**
-- The Unspeakable / Statute-of-Secrecy premise (current state of
-  `game_design_brief.md`) was replaced with a Gringotts curse-breaker /
-  "twin-signature ward" premise, then reverted back to the Unspeakable
-  premise at the user's request. The underlying question — why this
-  specific job requires a Time-Turner rather than a partner or a memory
-  charm — is not fully settled and is likely to come up again.
+- The narrative premise (why this specific job requires a Time-Turner
+  rather than a partner or a memory charm) has gone through multiple
+  revisions and is not fully settled — see the private design brief for
+  its current state; don't assume any earlier premise mentioned in git
+  history is still current.
 - Only one case is implemented. The Hub-and-Spoke structure and most of the
   Toolkit (Invisibility Cloak, Polyjuice Potion, Apparition, Pensieve,
   Marauder's Map, Animagus Form, Protean Charm, Fidelius Charm) are designed
